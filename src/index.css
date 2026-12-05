@@ -1,0 +1,23 @@
+@import "tailwindcss";
+
+@theme {
+  --font-sans: "Inter", system-ui, -apple-system, sans-serif;
+  --font-display: "Poppins", "Inter", system-ui, sans-serif;
+  --color-siet-navy: #1b2a6b;
+  --color-siet-navy-dark: #14205a;
+  --color-siet-gold: #c9a227;
+  --color-siet-gold-bright: #f0c040;
+  --color-siet-green: #2d7a3e;
+  --color-siet-green-bright: #3a9e52;
+}
+
+@layer base {
+  html {
+    scroll-behavior: smooth;
+    font-family: var(--font-sans);
+  }
+
+  h1, h2, h3, .font-display {
+    font-family: var(--font-display);
+  }
+}

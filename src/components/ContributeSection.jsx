@@ -650,7 +650,7 @@ export default function ContributeSection({
                       <div>
                         {reqResult.mode === 'firestore' ? (
                           <>
-                            <strong>Request submitted to Admin!</strong> Once approved, you can sign in with your Roll No. or Email to upload PYQs.
+                            <strong>Request submitted to Admin!</strong> Once approved, your temporary password will be shared by Admin through your registered email. If you do not receive it, try <strong>login123</strong>. You can change your password anytime using Forgot Password after signing in.
                           </>
                         ) : (
                           <>

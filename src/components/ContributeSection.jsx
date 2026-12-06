@@ -23,6 +23,7 @@ import {
 import {
   submitContributorRequest,
   submitResourceToFirestore,
+  submitPyqSubmission,
   uploadPdfToCloudinary,
 } from '../lib/firebase';
 
@@ -39,9 +40,7 @@ export default function ContributeSection({
   const isAdmin = moderator?.role === 'admin';
   const canUploadPyq =
     moderator &&
-    (moderator.role === 'admin' ||
-      moderator.role === 'teacher' ||
-      moderator.role === 'contributor');
+    (moderator.role === 'admin' || moderator.role === 'contributor');
 
   // Upload form state (for approved contributors / teachers / admin)
   const [resourceType, setResourceType] = useState(
@@ -157,11 +156,13 @@ export default function ContributeSection({
         uploadedBy: contributorName,
       };
 
-      const savedDoc = await submitResourceToFirestore(payload, {
-        userRole: moderator?.role || 'student',
-      });
-      onSubmitted(savedDoc, { mode: 'published' });
-      setUploadResult(savedDoc);
+      const isContributor = moderator?.role === 'contributor';
+      const savedDoc = isContributor
+        ? await submitPyqSubmission(payload, { userRole: moderator.role })
+        : await submitResourceToFirestore(payload, { userRole: moderator?.role || 'student' });
+      const submissionMode = isContributor ? 'pending' : 'published';
+      onSubmitted(savedDoc, { mode: submissionMode });
+      setUploadResult({ ...savedDoc, submissionMode });
       setSubject('');
       setSubjectCode('');
       setFile(null);
@@ -485,7 +486,11 @@ export default function ContributeSection({
                 <div className="flex items-start gap-2 rounded-xl border border-emerald-200 bg-emerald-50 p-3.5 text-xs font-medium text-emerald-900">
                   <CheckCircle2 className="mt-0.5 h-4 w-4 shrink-0 text-emerald-600" />
                   <span>
-                    Published <strong>{uploadResult.subject}</strong> live to Firestore!
+                    {uploadResult.submissionMode === 'pending' ? (
+                      <>Submitted <strong>{uploadResult.subject}</strong> for Admin approval. It will appear in PYQs after approval.</>
+                    ) : (
+                      <>Published <strong>{uploadResult.subject}</strong> live to Firestore!</>
+                    )}
                   </span>
                 </div>
               )}

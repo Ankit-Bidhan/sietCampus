@@ -4,7 +4,6 @@ import {
   BookOpen,
   ChevronDown,
   ChevronUp,
-  ExternalLink,
   Download,
   Eye,
   FileSearch,

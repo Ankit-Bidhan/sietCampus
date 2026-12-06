@@ -161,7 +161,11 @@ export default function App() {
     return set.size;
   }, [pyqs]);
 
-  const handleContributionSubmitted = (docItem) => {
+  const handleContributionSubmitted = (docItem, meta = {}) => {
+    if (meta.mode === 'pending') {
+      showToast('PYQ submitted successfully. It will be published after Admin approval.');
+      return;
+    }
     if (docItem.resourceType === 'syllabus') {
       setLiveSyllabus((prev) => [docItem, ...prev]);
     } else {

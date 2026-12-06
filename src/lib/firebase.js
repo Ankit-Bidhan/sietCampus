@@ -281,7 +281,7 @@ export async function submitResourceToFirestore(payload, { userRole = 'student' 
     throw new Error('Only Admin can upload official Syllabus PDFs.');
   }
 
-  const canPublishPyq = userRole === 'admin' || userRole === 'teacher' || userRole === 'contributor';
+  const canPublishPyq = userRole === 'admin' || userRole === 'contributor';
   if (!canPublishPyq) {
     throw new Error('Only approved contributors or admins can upload PYQ papers.');
   }
@@ -306,6 +306,40 @@ export async function submitResourceToFirestore(payload, { userRole = 'student' 
 
   const docRef = await addDoc(collection(db, targetCollection), docData);
   return { id: docRef.id, targetCollection, ...docData };
+}
+
+/**
+ * Queue an approved contributor's PYQ for Admin review before publication.
+ */
+export async function submitPyqSubmission(payload, { userRole = 'student' } = {}) {
+  if (userRole !== 'contributor') {
+    throw new Error('Only approved contributors can submit PYQ papers for review.');
+  }
+  const currentEmail = auth.currentUser?.email?.toLowerCase();
+  if (!currentEmail) {
+    throw new Error('Please sign in with your approved contributor account.');
+  }
+  const contributorSnap = await getDoc(doc(db, 'ApprovedContributors', currentEmail));
+  if (!contributorSnap.exists()) {
+    throw new Error('Your account is not an approved contributor.');
+  }
+  const docData = {
+    subject: payload.subject,
+    subjectCode: payload.subjectCode || '',
+    sem: Number(payload.sem),
+    branch: Number(payload.sem) > 2 ? payload.branch : null,
+    year: Number(payload.year),
+    paperTag: payload.paperTag || 'Regular',
+    resourceType: 'pyq',
+    url: payload.url,
+    publicId: payload.publicId || '',
+    uploadedBy: payload.uploadedBy || contributorSnap.data().name || currentEmail,
+    submittedBy: currentEmail,
+    status: 'pending',
+    createdAt: serverTimestamp(),
+  };
+  const docRef = await addDoc(collection(db, 'PYQSubmissions'), docData);
+  return { id: docRef.id, ...docData };
 }
 
 export async function approveSubmission(submission) {
@@ -439,24 +473,15 @@ export async function signInUser(identifier, password) {
       const sSnap = await getDocs(sq);
       if (!sSnap.empty) {
         const s = sSnap.docs[0].data();
-        return {
-          uid: cred.user.uid,
-          email: authedEmail,
-          name: s.name || authedEmail.split('@')[0],
-          rollNo: String(s.roll || ''),
-          role: 'student',
-        };
+        await signOut(auth);
+        throw new Error('Only Admin, Teachers, and approved contributors can sign in. Please request contributor access first.');
       }
     } catch {
       // ignore
     }
 
-    return {
-      uid: cred.user.uid,
-      email: authedEmail,
-      name: authedEmail.split('@')[0],
-      role: 'student',
-    };
+    await signOut(auth);
+    throw new Error('This account is not registered as Admin, Teacher, or an approved contributor.');
   } catch (err) {
     throw new Error(mapAuthError(err));
   }

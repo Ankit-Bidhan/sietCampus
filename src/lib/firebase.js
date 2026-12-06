@@ -41,7 +41,7 @@ export const auth = getAuth(app);
 
 // Static admin/teacher accounts preserved from the original app
 const STATIC_EMAIL_MAP = {
-  '13141516': { email: 'admin@campusconnect.local', role: 'admin', name: 'Team Project' },
+  '13141516': { email: 'ankitbidhanjaat@gmail.com', role: 'admin', name: 'Admin' },
   '123456789': { email: 'divya.teacher@campusconnect.local', role: 'teacher', name: 'Miss Divya' },
 };
 

@@ -146,7 +146,7 @@ export default function ModeratorPanel({
                     onChange={(e) =>
                       setPasswordsByReq((prev) => ({ ...prev, [req.id]: e.target.value }))
                     }
-                    placeholder={`Set password (default: SIET@${String(req.rollNo).slice(-4) || '2026'}!)`}
+                    placeholder="Set password (default: login123)"
                     className="w-full rounded-lg border border-slate-200 bg-slate-50 px-3 py-1.5 text-xs outline-none focus:border-[#1b2a6b] sm:w-64"
                   />
                   <div className="flex gap-2">

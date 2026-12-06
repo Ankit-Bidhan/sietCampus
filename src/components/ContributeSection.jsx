@@ -650,7 +650,7 @@ export default function ContributeSection({
                       <div>
                         {reqResult.mode === 'firestore' ? (
                           <>
-                            <strong>Request submitted to Admin!</strong> Once approved, your temporary password will be shared by Admin through your registered email. If you do not receive it, try <strong>login123</strong>. You can change your password anytime using Forgot Password after signing in.
+                            <strong>Request submitted to Admin!</strong> After approval, Admin will share your temporary password through your registered email. If Admin has not set a custom password, the default is <strong>login123</strong>. You can change it using Forgot Password after signing in.
                           </>
                         ) : (
                           <>

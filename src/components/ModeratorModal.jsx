@@ -104,7 +104,7 @@ export default function ModeratorModal({ isOpen, onClose, onSuccess }) {
               type="text"
               value={identifier}
               onChange={(e) => setIdentifier(e.target.value)}
-              placeholder="e.g. 13141516, 2025306001, or email"
+              placeholder="Enter your email or roll no."
               autoComplete="username"
               className="w-full rounded-xl border border-slate-300 px-3.5 py-2.5 text-sm text-slate-900 outline-none transition focus:border-[#1b2a6b] focus:ring-2 focus:ring-[#1b2a6b]/15"
             />
@@ -167,7 +167,7 @@ export default function ModeratorModal({ isOpen, onClose, onSuccess }) {
           </button>
 
           <p className="text-center text-[11px] leading-relaxed text-slate-500">
-            Uses your existing CampusConnect Firebase Auth credentials. Students can browse PYQs &amp; Syllabus without signing in.
+            Only registered contributors can login.
           </p>
         </form>
       </div>

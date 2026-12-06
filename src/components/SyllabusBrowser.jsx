@@ -28,6 +28,8 @@ export default function SyllabusBrowser({
   const [expandedId, setExpandedId] = useState(null);
 
   const isCommonSem = sem === '1' || sem === '2';
+  const needsBranchSelection = Boolean(sem) && !isCommonSem && !branch;
+  const selectedSemester = sem ? Number(sem) : null;
 
   const combinedItems = useMemo(() => {
     const uploaded = liveSyllabus.map((item) => ({
@@ -166,6 +168,52 @@ export default function SyllabusBrowser({
         </div>
       </div>
 
+      {!sem ? (
+        <div className="rounded-2xl border border-slate-200 bg-white p-4 shadow-xs sm:p-6">
+          <h3 className="font-display text-lg font-bold text-[#1b2a6b]">Choose your semester</h3>
+          <p className="mt-1 text-xs text-slate-500">Select a semester to view its SIET Nilokheri syllabus PDFs.</p>
+          <div className="mt-4 grid grid-cols-2 gap-3 sm:grid-cols-4">
+            {SEMESTERS.map((s) => (
+              <button key={s} type="button" onClick={() => { setSem(String(s)); setBranch(''); }} className="rounded-xl border border-slate-200 bg-slate-50 p-4 text-left transition hover:border-[#1b2a6b] hover:bg-[#1b2a6b]/5">
+                <BookOpen className="mb-2 h-5 w-5 text-[#1b2a6b]" />
+                <span className="block text-sm font-bold text-slate-900">Semester {s}</span>
+                <span className="mt-1 block text-[11px] text-slate-500">{s <= 2 ? 'Common syllabus' : 'Choose branch next'}</span>
+              </button>
+            ))}
+          </div>
+        </div>
+      ) : needsBranchSelection ? (
+        <div className="rounded-2xl border border-slate-200 bg-white p-4 shadow-xs sm:p-6">
+          <div className="flex items-center justify-between gap-3">
+            <div>
+              <h3 className="font-display text-lg font-bold text-[#1b2a6b]">Semester {selectedSemester}: choose branch</h3>
+              <p className="mt-1 text-xs text-slate-500">Semester 3 onwards has branch-wise syllabus.</p>
+            </div>
+            <button type="button" onClick={() => setSem('')} className="text-xs font-semibold text-[#1b2a6b] hover:underline">Change semester</button>
+          </div>
+          <div className="mt-4 grid grid-cols-2 gap-3 sm:grid-cols-3">
+            {BRANCHES.map((b) => (
+              <button key={b.value} type="button" onClick={() => setBranch(b.value)} className="rounded-xl border border-slate-200 bg-slate-50 p-4 text-left text-sm font-bold text-slate-800 transition hover:border-[#1b2a6b] hover:bg-[#1b2a6b]/5">
+                {b.label}
+              </button>
+            ))}
+          </div>
+        </div>
+      ) : (
+      <>
+      <div className="flex flex-wrap items-center justify-between gap-2">
+        <div className="text-sm font-bold text-slate-800">Semester {sem}{isCommonSem ? ' · Common' : ' · ' + getBranchLabel(branch)}</div>
+        <button type="button" onClick={() => { setSem(''); setBranch(''); setSearch(''); }} className="text-xs font-semibold text-[#1b2a6b] hover:underline">Change semester / branch</button>
+      </div>
+      <div className="rounded-2xl border border-slate-200 bg-white p-4 shadow-xs">
+        <div className="grid grid-cols-1 gap-2 sm:grid-cols-2">
+          <div className="relative">
+            <Search className="pointer-events-none absolute top-1/2 left-3.5 h-4 w-4 -translate-y-1/2 text-slate-400" />
+            <input type="text" value={search} onChange={(e) => setSearch(e.target.value)} placeholder="Search subject or code..." className="w-full rounded-xl border border-slate-200 bg-slate-50 py-2.5 pr-4 pl-10 text-sm text-slate-900 outline-none focus:border-[#1b2a6b] focus:bg-white" />
+          </div>
+          <div className="flex items-center text-xs text-slate-500">Showing only uploaded and Admin-verified syllabus PDFs.</div>
+        </div>
+      </div>
       {/* Results */}
       {filtered.length === 0 ? (
         <div className="rounded-2xl border border-dashed border-slate-300 bg-white p-10 text-center">
@@ -304,6 +352,8 @@ export default function SyllabusBrowser({
             );
           })}
         </div>
+      )}
+      </>
       )}
     </div>
   );

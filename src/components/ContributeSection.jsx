@@ -122,7 +122,7 @@ export default function ContributeSection({
     setUploadError('');
     setUploadResult(null);
 
-    if (!subject.trim()) {
+    if (!(isAdmin && resourceType === 'syllabus') && !subject.trim()) {
       setUploadError('Please enter the Subject Name.');
       return;
     }
@@ -144,8 +144,11 @@ export default function ContributeSection({
     try {
       const uploaded = await uploadPdfToCloudinary(file, setProgress);
       const payload = {
-        subject: subject.trim(),
-        subjectCode: subjectCode.trim().toUpperCase(),
+        subject:
+          effectiveResourceType === 'syllabus'
+            ? `Semester ${sem}${Number(sem) > 2 ? ` · ${branch}` : ''} Syllabus`
+            : subject.trim(),
+        subjectCode: effectiveResourceType === 'syllabus' ? '' : subjectCode.trim().toUpperCase(),
         sem: Number(sem),
         branch: isCommonSem ? null : branch,
         year: Number(year),
@@ -287,6 +290,7 @@ export default function ContributeSection({
                 </div>
               )}
 
+              {!(isAdmin && resourceType === 'syllabus') && (
               <div className="grid grid-cols-1 gap-3 sm:grid-cols-3">
                 <div className="sm:col-span-2">
                   <label className="mb-1 block text-xs font-semibold text-slate-700">
@@ -314,6 +318,7 @@ export default function ContributeSection({
                   />
                 </div>
               </div>
+              )}
 
               <div className="grid grid-cols-1 gap-3 sm:grid-cols-3">
                 <div>
@@ -355,9 +360,10 @@ export default function ContributeSection({
                   </select>
                 </div>
 
+                {!(isAdmin && resourceType === 'syllabus') && (
                 <div>
                   <label className="mb-1 block text-xs font-semibold text-slate-700">
-                    {isAdmin && resourceType === 'syllabus' ? 'Scheme / Year *' : 'Exam Year *'}
+                    Exam Year *
                   </label>
                   <select
                     value={year}
@@ -371,6 +377,7 @@ export default function ContributeSection({
                     ))}
                   </select>
                 </div>
+                )}
               </div>
 
               <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">

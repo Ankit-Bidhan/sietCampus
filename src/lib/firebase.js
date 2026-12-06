@@ -82,11 +82,9 @@ export async function fetchPYQs() {
 export async function fetchLiveSyllabus() {
   try {
     const snapshot = await getDocs(collection(db, 'Syllabus'));
-    return snapshot.docs.map((d) => ({
-      id: d.id,
-      source: 'firestore',
-      ...d.data(),
-    }));
+    return snapshot.docs
+      .map((d) => ({ id: d.id, source: 'firestore', ...d.data() }))
+      .filter((item) => item.portalVersion === 2);
   } catch {
     return [];
   }
@@ -156,7 +154,7 @@ export async function approveContributorRequest(request, { createAuthAccount = t
   let authStatus = 'linked-existing';
 
   if (createAuthAccount) {
-    const tempPassword = initialPassword.trim() || `SIET@${rollNo.slice(-4) || '2026'}!`;
+    const tempPassword = initialPassword.trim() || 'login123';
     const secondaryApp =
       getApps().find((a) => a.name === 'SecondaryAuth') ||
       initializeApp(firebaseConfig, 'SecondaryAuth');
@@ -294,13 +292,14 @@ export async function submitResourceToFirestore(payload, { userRole = 'student' 
     sem: Number(payload.sem),
     branch: Number(payload.sem) > 2 ? payload.branch : null,
     year: Number(payload.year),
-    paperTag: payload.paperTag || (isSyllabus ? 'Official Syllabus' : 'Regular'),
+    paperTag: payload.paperTag || (isSyllabus ? 'SIET Nilokheri Verified Syllabus' : 'Regular'),
     resourceType: isSyllabus ? 'syllabus' : 'pyq',
     url: payload.url,
     publicId: payload.publicId || '',
     uploadedBy: payload.uploadedBy || 'SIET Contributor',
     uploadedAt: new Date().toLocaleDateString('en-GB'),
     status: 'approved',
+    ...(isSyllabus ? { portalVersion: 2, institution: 'SIET Nilokheri' } : {}),
     createdAt: serverTimestamp(),
   };
 

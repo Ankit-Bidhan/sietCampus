@@ -238,10 +238,10 @@ export default function App() {
     }
   };
 
-  const handleRejectSubmission = async (id) => {
+  const handleRejectSubmission = async (submission) => {
     try {
-      await rejectSubmission(id);
-      setSubmissions((prev) => prev.filter((s) => s.id !== id));
+      await rejectSubmission(submission);
+      setSubmissions((prev) => prev.filter((s) => s.id !== submission.id));
       showToast('Submission removed.');
     } catch (err) {
       showToast(err.message || 'Could not remove submission.', 'error');

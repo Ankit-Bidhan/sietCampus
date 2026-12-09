@@ -18,6 +18,7 @@ import {
   fetchLiveSyllabus,
   fetchPYQs,
   fetchPendingSubmissions,
+  fetchPyqUploadAudits,
   rejectContributorRequest,
   rejectSubmission,
   revokeContributor,
@@ -56,6 +57,7 @@ export default function App() {
   const [requests, setRequests] = useState([]);
   const [approvedContributors, setApprovedContributors] = useState([]);
   const [submissions, setSubmissions] = useState([]);
+  const [pyqUploadAudits, setPyqUploadAudits] = useState([]);
   const [loadingAdminData, setLoadingAdminData] = useState(false);
   const [toast, setToast] = useState(null);
 
@@ -97,6 +99,7 @@ export default function App() {
         setRequests([]);
         setApprovedContributors([]);
         setSubmissions([]);
+        setPyqUploadAudits([]);
       }
     });
     return unsub;
@@ -106,14 +109,16 @@ export default function App() {
     if (!moderator || (moderator.role !== 'admin' && moderator.role !== 'teacher')) return;
     setLoadingAdminData(true);
     try {
-      const [subs, reqs, contribs] = await Promise.all([
+      const [subs, reqs, contribs, audits] = await Promise.all([
         fetchPendingSubmissions(),
         moderator.role === 'admin' ? fetchContributorRequests() : Promise.resolve([]),
         moderator.role === 'admin' ? fetchApprovedContributors() : Promise.resolve([]),
+        moderator.role === 'admin' ? fetchPyqUploadAudits() : Promise.resolve([]),
       ]);
       setSubmissions(subs);
       setRequests(reqs);
       setApprovedContributors(contribs);
+      setPyqUploadAudits(audits);
     } finally {
       setLoadingAdminData(false);
     }
@@ -126,11 +131,13 @@ export default function App() {
       fetchPendingSubmissions(),
       moderator.role === 'admin' ? fetchContributorRequests() : Promise.resolve([]),
       moderator.role === 'admin' ? fetchApprovedContributors() : Promise.resolve([]),
-    ]).then(([subs, reqs, contribs]) => {
+      moderator.role === 'admin' ? fetchPyqUploadAudits() : Promise.resolve([]),
+    ]).then(([subs, reqs, contribs, audits]) => {
       if (!active) return;
       setSubmissions(subs);
       setRequests(reqs);
       setApprovedContributors(contribs);
+      setPyqUploadAudits(audits);
     });
     return () => {
       active = false;
@@ -365,6 +372,7 @@ export default function App() {
             requests={requests}
             approvedContributors={approvedContributors}
             submissions={submissions}
+            pyqUploadAudits={pyqUploadAudits}
             loading={loadingAdminData}
             onApproveRequest={handleApproveRequest}
             onRejectRequest={handleRejectRequest}

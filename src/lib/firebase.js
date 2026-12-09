@@ -205,18 +205,21 @@ export async function approveContributorRequest(request, { createAuthAccount = t
   await setDoc(doc(db, 'ApprovedContributors', email), approvedDoc, { merge: true });
   await deleteDoc(doc(db, 'ContributorRequests', request.id));
 
-  // Firebase sends its built-in password-reset email. For a new account this
-  // is the initial password setup link; for an existing account it is optional
-  // password recovery and does not change their password unless they use it.
-  try {
-    const secondaryApp =
-      getApps().find((a) => a.name === 'SecondaryAuth') ||
-      initializeApp(firebaseConfig, 'SecondaryAuth');
-    await sendPasswordResetEmail(getAuth(secondaryApp), email);
-    emailStatus = 'sent';
-  } catch (err) {
-    console.error('Contributor approved, but password setup email could not be sent:', err);
-    emailStatus = 'failed';
+  // Send the setup link only for a newly-created account. Existing accounts
+  // keep their current password and are not sent an unsolicited reset email.
+  if (authStatus === 'created') {
+    try {
+      const secondaryApp =
+        getApps().find((a) => a.name === 'SecondaryAuth') ||
+        initializeApp(firebaseConfig, 'SecondaryAuth');
+      await sendPasswordResetEmail(getAuth(secondaryApp), email);
+      emailStatus = 'sent';
+    } catch (err) {
+      console.error('Contributor approved, but password setup email could not be sent:', err);
+      emailStatus = 'failed';
+    }
+  } else {
+    emailStatus = 'existing-account';
   }
 
   return { approvedDoc, authStatus, emailStatus };

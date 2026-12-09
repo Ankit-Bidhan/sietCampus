@@ -10,6 +10,7 @@ import {
   Users,
 } from 'lucide-react';
 import { getBranchLabel } from '../utils/academicUtils';
+import ContributorDashboard from './ContributorDashboard';
 
 export default function ModeratorPanel({
   moderator,
@@ -29,6 +30,7 @@ export default function ModeratorPanel({
   const isAdmin = moderator?.role === 'admin';
   const [activeSubTab, setActiveSubTab] = useState('requests');
   const [passwordsByReq, setPasswordsByReq] = useState({});
+  const [selectedContributor, setSelectedContributor] = useState(null);
 
   return (
     <div className="space-y-5">
@@ -113,6 +115,19 @@ export default function ModeratorPanel({
           <span>Pending PYQ Queue ({submissions.length})</span>
         </button>
       </div>
+
+      {isAdmin && activeSubTab === 'contributor-profile' && selectedContributor && (
+        <ContributorDashboard
+          contributor={selectedContributor}
+          audits={pyqUploadAudits.filter((audit) =>
+            audit.uploaderEmail === selectedContributor.email?.toLowerCase()
+            && (!selectedContributor.uid || audit.uploaderUid === selectedContributor.uid)
+          )}
+          loading={loading}
+          isAdminView
+          onBack={() => { setSelectedContributor(null); setActiveSubTab('contributors'); }}
+        />
+      )}
 
       {/* Contributor Requests */}
       {isAdmin && activeSubTab === 'requests' && (
@@ -201,7 +216,12 @@ export default function ModeratorPanel({
                 className="flex flex-col justify-between gap-2 p-4 sm:flex-row sm:items-center"
               >
                 <div>
-                  <div className="font-display text-sm font-bold text-slate-900">{c.name}</div>
+                  <button
+                    type="button"
+                    onClick={() => { setSelectedContributor(c); setActiveSubTab('contributor-profile'); }}
+                    className="font-display text-left text-sm font-bold text-[#1b2a6b] underline-offset-2 hover:underline"
+                    title={`View ${c.name}'s contributor dashboard`}
+                  >{c.name}</button>
                   <div className="text-xs text-slate-500">
                     Roll: {c.rollNo} · {getBranchLabel(c.branch)} · {c.currentYear} · {c.email}
                   </div>

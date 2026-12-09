@@ -148,23 +148,31 @@ export async function fetchApprovedContributors() {
  *    and maps `RollIndex/{rollNo}` -> `{ email }`.
  * 3. Removes the request from `ContributorRequests`.
  */
-export async function approveContributorRequest(request, { createAuthAccount = true, initialPassword = '' } = {}) {
+function createOneTimeRandomPassword() {
+  // A strong, unshared password is used only to create the Auth account.
+  // The contributor replaces it through Firebase's password-reset email.
+  const bytes = new Uint8Array(32);
+  globalThis.crypto.getRandomValues(bytes);
+  return Array.from(bytes, (byte) => byte.toString(16).padStart(2, '0')).join('');
+}
+
+export async function approveContributorRequest(request, { createAuthAccount = true } = {}) {
   const email = request.email.trim().toLowerCase();
   const rollNo = String(request.rollNo).trim();
 
   let authStatus = 'linked-existing';
+  let emailStatus = 'not-sent';
 
   if (createAuthAccount) {
-    const tempPassword = initialPassword.trim() || 'login123';
     const secondaryApp =
       getApps().find((a) => a.name === 'SecondaryAuth') ||
       initializeApp(firebaseConfig, 'SecondaryAuth');
     const secondaryAuth = getAuth(secondaryApp);
 
     try {
-      await createUserWithEmailAndPassword(secondaryAuth, email, tempPassword);
-      await signOut(secondaryAuth);
-      authStatus = initialPassword.trim() ? 'created-with-password' : 'created-temp-password';
+      const oneTimePassword = createOneTimeRandomPassword();
+      await createUserWithEmailAndPassword(secondaryAuth, email, oneTimePassword);
+      authStatus = 'created';
     } catch (err) {
       if (err?.code === 'auth/email-already-in-use') {
         authStatus = 'already-exists';
@@ -172,6 +180,9 @@ export async function approveContributorRequest(request, { createAuthAccount = t
         throw err;
       }
     }
+
+    // Never leave the secondary Auth instance signed in as the newly-created user.
+    await signOut(secondaryAuth).catch(() => {});
   }
 
   // Ensure RollIndex maps rollNo -> email so they can log in with Roll No. OR Email
@@ -194,7 +205,21 @@ export async function approveContributorRequest(request, { createAuthAccount = t
   await setDoc(doc(db, 'ApprovedContributors', email), approvedDoc, { merge: true });
   await deleteDoc(doc(db, 'ContributorRequests', request.id));
 
-  return { approvedDoc, authStatus };
+  // Firebase sends its built-in password-reset email. For a new account this
+  // is the initial password setup link; for an existing account it is optional
+  // password recovery and does not change their password unless they use it.
+  try {
+    const secondaryApp =
+      getApps().find((a) => a.name === 'SecondaryAuth') ||
+      initializeApp(firebaseConfig, 'SecondaryAuth');
+    await sendPasswordResetEmail(getAuth(secondaryApp), email);
+    emailStatus = 'sent';
+  } catch (err) {
+    console.error('Contributor approved, but password setup email could not be sent:', err);
+    emailStatus = 'failed';
+  }
+
+  return { approvedDoc, authStatus, emailStatus };
 }
 
 export async function rejectContributorRequest(requestId) {

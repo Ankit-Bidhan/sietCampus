@@ -248,6 +248,13 @@ export default function App() {
       }
       showToast(`Approved "${sub.subject}"!`);
     } catch (err) {
+      console.error('[PYQ approval failed]', {
+        code: err?.code,
+        message: err?.message,
+        name: err?.name,
+        submissionId: sub?.id,
+        uploadAuditId: sub?.uploadAuditId,
+      }, err);
       showToast(err.message || 'Approval failed.', 'error');
     }
   };

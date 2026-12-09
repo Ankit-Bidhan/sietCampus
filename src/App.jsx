@@ -212,22 +212,26 @@ export default function App() {
     showToast('Published live to CampusConnect!');
   };
 
-  const handleApproveRequest = async (req, customPassword) => {
+  const handleApproveRequest = async (req) => {
     try {
-      const { approvedDoc, authStatus } = await approveContributorRequest(req, {
+      const { approvedDoc, authStatus, emailStatus } = await approveContributorRequest(req, {
         createAuthAccount: true,
-        initialPassword: customPassword,
       });
       setRequests((prev) => prev.filter((r) => r.id !== req.id));
       setApprovedContributors((prev) => [
         { id: approvedDoc.email, ...approvedDoc },
         ...prev.filter((c) => c.email !== approvedDoc.email),
       ]);
-      const msg =
-        authStatus === 'already-exists'
-          ? `Approved ${req.name} (existing CampusConnect login upgraded to Contributor)!`
-          : `Approved ${req.name} & created contributor login!`;
-      showToast(msg);
+
+      if (authStatus === 'already-exists') {
+        showToast(`Approved ${req.name}. Existing account and password were kept unchanged.`);
+      } else if (emailStatus === 'sent') {
+        showToast(`Approved ${req.name}. Password setup email sent to ${approvedDoc.email}.`);
+      } else if (emailStatus === 'failed') {
+        showToast(`Approved ${req.name}, but setup email failed. Use Forgot Password after checking Firebase email settings.`, 'error');
+      } else {
+        showToast(`Approved ${req.name}.`);
+      }
     } catch (err) {
       showToast(err.message || 'Could not approve request.', 'error');
     }

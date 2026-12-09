@@ -435,7 +435,14 @@ export async function approveSubmission(submission) {
 }
 
 export async function rejectSubmission(submissionId) {
-  await deleteDoc(doc(db, 'PYQSubmissions', submissionId));
+  const batch = writeBatch(db);
+  batch.delete(doc(db, 'PYQSubmissions', submissionId));
+  // Keep the private audit trail even when Admin rejects the PDF.
+  batch.update(doc(db, 'PYQUploadAudit', submissionId), {
+    status: 'rejected',
+    rejectedAt: serverTimestamp(),
+  });
+  await batch.commit();
 }
 
 export async function deletePublishedResource(id, resourceType = 'pyq') {

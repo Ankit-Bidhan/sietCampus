@@ -6,6 +6,7 @@ import SyllabusBrowser from './components/SyllabusBrowser';
 import ContributeSection from './components/ContributeSection';
 import ModeratorModal from './components/ModeratorModal';
 import ModeratorPanel from './components/ModeratorPanel';
+import ContributorDashboard from './components/ContributorDashboard';
 import PdfPreviewModal from './components/PdfPreviewModal';
 import Footer from './components/Footer';
 import { SYLLABUS_DATA } from './data/syllabusData';
@@ -19,6 +20,7 @@ import {
   fetchPYQs,
   fetchPendingSubmissions,
   fetchPyqUploadAudits,
+  fetchMyPyqUploadAudits,
   rejectContributorRequest,
   rejectSubmission,
   revokeContributor,
@@ -58,6 +60,8 @@ export default function App() {
   const [approvedContributors, setApprovedContributors] = useState([]);
   const [submissions, setSubmissions] = useState([]);
   const [pyqUploadAudits, setPyqUploadAudits] = useState([]);
+  const [myPyqUploadAudits, setMyPyqUploadAudits] = useState([]);
+  const [loadingMyDashboard, setLoadingMyDashboard] = useState(false);
   const [loadingAdminData, setLoadingAdminData] = useState(false);
   const [toast, setToast] = useState(null);
 
@@ -100,6 +104,7 @@ export default function App() {
         setApprovedContributors([]);
         setSubmissions([]);
         setPyqUploadAudits([]);
+        setMyPyqUploadAudits([]);
       }
     });
     return unsub;
@@ -143,6 +148,23 @@ export default function App() {
       active = false;
     };
   }, [moderator]);
+
+  useEffect(() => {
+    if (moderator?.role !== 'contributor') {
+      setMyPyqUploadAudits([]);
+      return;
+    }
+    let active = true;
+    setLoadingMyDashboard(true);
+    fetchMyPyqUploadAudits()
+      .then((audits) => { if (active) setMyPyqUploadAudits(audits); })
+      .catch((err) => {
+        console.error('Could not load contributor dashboard:', err);
+        if (active) showToast(err.message || 'Could not load your upload history.', 'error');
+      })
+      .finally(() => { if (active) setLoadingMyDashboard(false); });
+    return () => { active = false; };
+  }, [moderator, showToast]);
 
   const toggleSave = (paperId) => {
     setSavedIds((prev) => {
@@ -391,6 +413,14 @@ export default function App() {
               }
             }}
             onOpenAuth={() => setAuthModalOpen(true)}
+          />
+        )}
+
+        {activeTab === 'contributor-dashboard' && moderator?.role === 'contributor' && (
+          <ContributorDashboard
+            contributor={moderator}
+            audits={myPyqUploadAudits}
+            loading={loadingMyDashboard}
           />
         )}
 

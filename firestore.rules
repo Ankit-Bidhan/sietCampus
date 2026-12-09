@@ -139,16 +139,23 @@ service cloud.firestore {
         && getAfter(auditPath(pyqId)).data.pyqId == pyqId
         && (
           (
-            getAfter(auditPath(pyqId)).data.status == 'published'
+            existsAfter(auditPath(pyqId))
+            && getAfter(auditPath(pyqId)).data.pyqId == pyqId
+            && getAfter(auditPath(pyqId)).data.status == 'published'
             && getAfter(auditPath(pyqId)).data.uploaderEmail == emailLower()
             && getAfter(auditPath(pyqId)).data.uploaderUid == request.auth.uid
           )
           ||
           (
             isAdmin()
+            && existsAfter(auditPath(pyqId))
+            && getAfter(auditPath(pyqId)).data.pyqId == pyqId
             && getAfter(auditPath(pyqId)).data.status == 'approved'
             && !existsAfter(/databases/$(database)/documents/PYQSubmissions/$(pyqId))
           )
+          ||
+          // Legacy pending submissions created before audit tracking.
+          (isAdmin() && !('uploadAuditId' in request.resource.data))
         );
       allow update, delete: if isStaff();
     }

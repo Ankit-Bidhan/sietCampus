@@ -214,6 +214,24 @@ export async function fetchPyqUploadAudits() {
 }
 
 /**
+ * Contributors can read only their own audit history. Firestore rules also
+ * require both the authenticated email and UID to match every returned record.
+ */
+export async function fetchMyPyqUploadAudits() {
+  const user = auth.currentUser;
+  if (!user?.email || !user?.uid) {
+    throw new Error('Please sign in to view your contributor dashboard.');
+  }
+  const q = query(
+    collection(db, 'PYQUploadAudit'),
+    where('uploaderEmail', '==', user.email.toLowerCase()),
+    where('uploaderUid', '==', user.uid),
+  );
+  const snapshot = await getDocs(q);
+  return snapshot.docs.map((d) => ({ id: d.id, ...d.data() }));
+}
+
+/**
  * Fetch pending community submissions (for signed-in moderators).
  */
 export async function fetchPendingSubmissions() {

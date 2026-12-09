@@ -210,6 +210,9 @@ service cloud.firestore {
         && request.resource.data.uploaderUid == resource.data.uploaderUid
         && request.resource.data.displayName == resource.data.displayName
         && request.resource.data.createdAt == resource.data.createdAt
+        && request.resource.data.diff(resource.data).affectedKeys().hasOnly([
+          'status', 'pyqId', 'approvedAt', 'rejectedAt', 'deletedAt'
+        ])
         && request.resource.data.status in ['approved', 'rejected', 'published', 'deleted']
         && (
           request.resource.data.status != 'approved'

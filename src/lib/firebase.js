@@ -453,7 +453,27 @@ export async function rejectSubmission(submission) {
 
 export async function deletePublishedResource(id, resourceType = 'pyq') {
   const targetCollection = resourceType === 'syllabus' ? 'Syllabus' : 'PYQs';
-  await deleteDoc(doc(db, targetCollection, id));
+  if (targetCollection === 'Syllabus') {
+    await deleteDoc(doc(db, targetCollection, id));
+    return;
+  }
+
+  const pyqRef = doc(db, 'PYQs', id);
+  const pyqSnap = await getDoc(pyqRef);
+  const auditId = pyqSnap.exists() ? pyqSnap.data()?.uploadAuditId : null;
+
+  if (!auditId) {
+    await deleteDoc(pyqRef);
+    return;
+  }
+
+  const batch = writeBatch(db);
+  batch.delete(pyqRef);
+  batch.update(doc(db, 'PYQUploadAudit', auditId), {
+    status: 'deleted',
+    deletedAt: serverTimestamp(),
+  });
+  await batch.commit();
 }
 
 /**

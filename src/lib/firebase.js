@@ -436,14 +436,18 @@ export async function approveSubmission(submission) {
   return { id: createdRef.id, ...publicData };
 }
 
-export async function rejectSubmission(submissionId) {
+export async function rejectSubmission(submission) {
   const batch = writeBatch(db);
-  batch.delete(doc(db, 'PYQSubmissions', submissionId));
-  // Keep the private audit trail even when Admin rejects the PDF.
-  batch.update(doc(db, 'PYQUploadAudit', submissionId), {
-    status: 'rejected',
-    rejectedAt: serverTimestamp(),
-  });
+  batch.delete(doc(db, 'PYQSubmissions', submission.id));
+
+  // New submissions have a matching audit record. Legacy submissions do not.
+  if (submission.uploadAuditId) {
+    batch.update(doc(db, 'PYQUploadAudit', submission.uploadAuditId), {
+      status: 'rejected',
+      rejectedAt: serverTimestamp(),
+    });
+  }
+
   await batch.commit();
 }
 

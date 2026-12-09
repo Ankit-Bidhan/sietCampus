@@ -412,7 +412,9 @@ export async function approveSubmission(submission) {
     ...rest
   } = submission;
 
-  const createdRef = doc(collection(db, targetCollection));
+  const createdRef = targetCollection === 'PYQs' && uploadAuditId
+    ? doc(db, 'PYQs', id)
+    : doc(collection(db, targetCollection));
   const publicData = {
     ...rest,
     ...(uploadAuditId ? { uploadAuditId } : {}),

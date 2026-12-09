@@ -168,7 +168,7 @@ export default function App() {
     return set.size;
   }, [pyqs]);
 
-  const handleContributionSubmitted = (docItem, meta = {}) => {
+  const handleContributionSubmitted = async (docItem, meta = {}) => {
     if (meta.mode === 'pending') {
       showToast('PYQ submitted successfully. It will be published after Admin approval.');
       return;
@@ -177,6 +177,13 @@ export default function App() {
       setLiveSyllabus((prev) => [docItem, ...prev]);
     } else {
       setPyqs((prev) => [docItem, ...prev]);
+      if (moderator?.role === 'admin') {
+        try {
+          setPyqUploadAudits(await fetchPyqUploadAudits());
+        } catch (err) {
+          console.error('Could not refresh PYQ uploader audit records:', err);
+        }
+      }
     }
     showToast('Published live to CampusConnect!');
   };
@@ -227,6 +234,13 @@ export default function App() {
     try {
       const published = await approveSubmission(sub);
       setSubmissions((prev) => prev.filter((s) => s.id !== sub.id));
+      if (sub.uploadAuditId) {
+        setPyqUploadAudits((prev) => prev.map((audit) =>
+          audit.id === sub.uploadAuditId
+            ? { ...audit, status: 'approved', pyqId: published.id }
+            : audit
+        ));
+      }
       if (sub.resourceType === 'syllabus') {
         setLiveSyllabus((prev) => [published, ...prev]);
       } else {
@@ -242,6 +256,13 @@ export default function App() {
     try {
       await rejectSubmission(submission);
       setSubmissions((prev) => prev.filter((s) => s.id !== submission.id));
+      if (submission.uploadAuditId) {
+        setPyqUploadAudits((prev) => prev.map((audit) =>
+          audit.id === submission.uploadAuditId
+            ? { ...audit, status: 'rejected' }
+            : audit
+        ));
+      }
       showToast('Submission removed.');
     } catch (err) {
       showToast(err.message || 'Could not remove submission.', 'error');

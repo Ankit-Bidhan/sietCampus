@@ -149,7 +149,7 @@ service cloud.firestore {
             (
               isAdmin()
               && getAfter(auditPath(pyqId)).data.status == 'approved'
-              && !existsAfter(/databases/$(database)/documents/PYQSubmissions/$(pyqId))
+              && getAfter(auditPath(pyqId)).data.submissionId == pyqId
             )
           )
         )

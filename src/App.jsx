@@ -48,6 +48,7 @@ export default function App() {
   const [pyqInitialSearch, setPyqInitialSearch] = useState('');
   const [contributePrefill, setContributePrefill] = useState(null);
 
+  const [firebaseUser, setFirebaseUser] = useState(null);
   const [moderator, setModerator] = useState(() => {
     try {
       return JSON.parse(localStorage.getItem('cc_moderator_v1') || 'null');
@@ -97,6 +98,7 @@ export default function App() {
   // Sync Firebase Auth state
   useEffect(() => {
     const unsub = subscribeAuthState((user) => {
+      setFirebaseUser(user || null);
       if (!user) {
         setModerator(null);
         localStorage.removeItem('cc_moderator_v1');
@@ -150,8 +152,8 @@ export default function App() {
   }, [moderator]);
 
   useEffect(() => {
-    if (moderator?.role !== 'contributor') {
-      setMyPyqUploadAudits([]);
+    if (moderator?.role !== 'contributor' || !firebaseUser) {
+      if (moderator?.role !== 'contributor') setMyPyqUploadAudits([]);
       return;
     }
     let active = true;
@@ -164,7 +166,7 @@ export default function App() {
       })
       .finally(() => { if (active) setLoadingMyDashboard(false); });
     return () => { active = false; };
-  }, [moderator, showToast]);
+  }, [moderator, firebaseUser?.uid, showToast]);
 
   const toggleSave = (paperId) => {
     setSavedIds((prev) => {

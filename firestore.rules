@@ -133,30 +133,30 @@ service cloud.firestore {
     // New uploads must be paired atomically with a private audit record.
     match /PYQs/{pyqId} {
       allow read: if true;
-      allow create: if canUploadPyq()
-        && request.resource.data.uploadAuditId == pyqId
-        && existsAfter(auditPath(pyqId))
-        && getAfter(auditPath(pyqId)).data.pyqId == pyqId
-        && (
-          (
-            existsAfter(auditPath(pyqId))
-            && getAfter(auditPath(pyqId)).data.pyqId == pyqId
-            && getAfter(auditPath(pyqId)).data.status == 'published'
-            && getAfter(auditPath(pyqId)).data.uploaderEmail == emailLower()
-            && getAfter(auditPath(pyqId)).data.uploaderUid == request.auth.uid
+      allow create: if (
+        (
+          canUploadPyq()
+          && request.resource.data.uploadAuditId == pyqId
+          && existsAfter(auditPath(pyqId))
+          && getAfter(auditPath(pyqId)).data.pyqId == pyqId
+          && (
+            (
+              getAfter(auditPath(pyqId)).data.status == 'published'
+              && getAfter(auditPath(pyqId)).data.uploaderEmail == emailLower()
+              && getAfter(auditPath(pyqId)).data.uploaderUid == request.auth.uid
+            )
+            ||
+            (
+              isAdmin()
+              && getAfter(auditPath(pyqId)).data.status == 'approved'
+              && !existsAfter(/databases/$(database)/documents/PYQSubmissions/$(pyqId))
+            )
           )
-          ||
-          (
-            isAdmin()
-            && existsAfter(auditPath(pyqId))
-            && getAfter(auditPath(pyqId)).data.pyqId == pyqId
-            && getAfter(auditPath(pyqId)).data.status == 'approved'
-            && !existsAfter(/databases/$(database)/documents/PYQSubmissions/$(pyqId))
-          )
-          ||
-          // Legacy pending submissions created before audit tracking.
-          (isAdmin() && !('uploadAuditId' in request.resource.data))
-        );
+        )
+        ||
+        // Allow Admin to approve older submissions created before audit tracking.
+        (isAdmin() && !('uploadAuditId' in request.resource.data))
+      );
       allow update, delete: if isStaff();
     }
 

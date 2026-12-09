@@ -29,7 +29,6 @@ export default function ModeratorPanel({
 }) {
   const isAdmin = moderator?.role === 'admin';
   const [activeSubTab, setActiveSubTab] = useState('requests');
-  const [passwordsByReq, setPasswordsByReq] = useState({});
   const [selectedContributor, setSelectedContributor] = useState(null);
 
   return (
@@ -168,23 +167,17 @@ export default function ModeratorPanel({
                 </div>
 
                 <div className="flex flex-col gap-2 sm:items-end">
-                  <input
-                    type="text"
-                    value={passwordsByReq[req.id] || ''}
-                    onChange={(e) =>
-                      setPasswordsByReq((prev) => ({ ...prev, [req.id]: e.target.value }))
-                    }
-                    placeholder="Set password (default: login123)"
-                    className="w-full rounded-lg border border-slate-200 bg-slate-50 px-3 py-1.5 text-xs outline-none focus:border-[#1b2a6b] sm:w-64"
-                  />
+                  <p className="text-[11px] text-slate-500">
+                    A secure password setup email will be sent when a new account is created.
+                  </p>
                   <div className="flex gap-2">
                     <button
                       type="button"
-                      onClick={() => onApproveRequest(req, passwordsByReq[req.id] || '')}
+                      onClick={() => onApproveRequest(req)}
                       className="inline-flex flex-1 items-center justify-center gap-1 rounded-lg bg-emerald-600 px-3 py-1.5 text-xs font-semibold text-white hover:bg-emerald-700 sm:flex-initial"
                     >
                       <CheckCircle2 className="h-3.5 w-3.5" />
-                      Approve Contributor
+                      Approve & Send Setup Email
                     </button>
                     <button
                       type="button"

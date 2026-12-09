@@ -173,9 +173,10 @@ service cloud.firestore {
       allow read, update, delete: if isStaff();
     }
 
-    // Private uploader identity: readable only by the root Admin.
+    // Private uploader identity: Admin can inspect all records; a contributor
+    // can read only records matching both their verified email and Firebase UID.
     match /PYQUploadAudit/{auditId} {
-      allow get, list: if isAdmin();
+      allow get, list: if isAdmin() || auditMatchesUploader(resource.data);
 
       allow create: if canUploadPyq()
         && auditMatchesUploader(request.resource.data)

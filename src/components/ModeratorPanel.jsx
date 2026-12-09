@@ -16,6 +16,7 @@ export default function ModeratorPanel({
   requests,
   approvedContributors,
   submissions,
+  pyqUploadAudits = [],
   loading,
   onApproveRequest,
   onRejectRequest,
@@ -73,6 +74,18 @@ export default function ModeratorPanel({
             >
               <UserCheck className="h-3.5 w-3.5" />
               <span>Contributor Requests ({requests.length})</span>
+            </button>
+            <button
+              type="button"
+              onClick={() => setActiveSubTab('audit')}
+              className={`inline-flex items-center gap-1.5 rounded-xl px-4 py-2 text-xs font-bold transition ${
+                activeSubTab === 'audit'
+                  ? 'bg-[#1b2a6b] text-white'
+                  : 'border border-slate-200 bg-white text-slate-700 hover:bg-slate-50'
+              }`}
+            >
+              <ShieldCheck className="h-3.5 w-3.5" />
+              <span>Uploader Audit ({pyqUploadAudits.length})</span>
             </button>
             <button
               type="button"
@@ -203,6 +216,51 @@ export default function ModeratorPanel({
                 </button>
               </div>
             ))}
+          </div>
+        )
+      )}
+
+      {/* Private uploader audit: rendered only in the Admin console. */}
+      {isAdmin && activeSubTab === 'audit' && (
+        pyqUploadAudits.length === 0 ? (
+          <div className="rounded-2xl border border-dashed border-slate-300 bg-white p-10 text-center">
+            <p className="font-display text-sm font-bold text-slate-700">No uploader audit records yet</p>
+            <p className="mt-1 text-xs text-slate-500">New PYQ uploads will appear here with their verified Firebase identity.</p>
+          </div>
+        ) : (
+          <div className="overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-xs">
+            <div className="border-b border-slate-100 px-4 py-3">
+              <p className="text-xs font-semibold text-slate-700">Private identity records · Admin only</p>
+              <p className="mt-0.5 text-[11px] text-slate-500">Emails and Firebase UIDs are never displayed in the public PYQ library.</p>
+            </div>
+            <div className="divide-y divide-slate-100">
+              {pyqUploadAudits.map((audit) => (
+                <div key={audit.id} className="space-y-1.5 p-4">
+                  <div className="flex flex-wrap items-center justify-between gap-2">
+                    <span className="text-sm font-bold text-slate-900">{audit.displayName || 'Unknown display name'}</span>
+                    <span className={`rounded-full px-2 py-0.5 text-[10px] font-bold uppercase ${
+                      audit.status === 'rejected'
+                        ? 'bg-rose-100 text-rose-700'
+                        : audit.status === 'pending'
+                          ? 'bg-amber-100 text-amber-800'
+                          : 'bg-emerald-100 text-emerald-800'
+                    }`}>{audit.status || 'unknown'}</span>
+                  </div>
+                  <div className="break-all text-xs text-slate-700">
+                    **Verified email:** {audit.uploaderEmail || 'Unavailable'}
+                  </div>
+                  <div className="break-all text-[11px] text-slate-500">
+                    **Firebase UID:** {audit.uploaderUid || 'Unavailable'}
+                  </div>
+                  <div className="text-xs text-slate-600">
+                    {audit.subject || 'PYQ'} · Sem {audit.sem ?? '—'} · {audit.year ?? '—'} · {getBranchLabel(audit.branch)}
+                  </div>
+                  <div className="break-all text-[10px] text-slate-400">
+                    Audit ID: {audit.id} {audit.pyqId ? `· Published PYQ: ${audit.pyqId}` : ''}
+                  </div>
+                </div>
+              ))}
+            </div>
           </div>
         )
       )}

@@ -344,6 +344,7 @@ export default function App() {
         moderator={moderator}
         onOpenAuth={() => setAuthModalOpen(true)}
         onSignOut={handleSignOut}
+        onOpenContributorDashboard={() => jumpToTab('contributor-dashboard')}
         pendingCount={requests.length + submissions.length}
       />
 

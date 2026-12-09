@@ -137,9 +137,19 @@ service cloud.firestore {
         && request.resource.data.uploadAuditId == pyqId
         && existsAfter(auditPath(pyqId))
         && getAfter(auditPath(pyqId)).data.pyqId == pyqId
-        && getAfter(auditPath(pyqId)).data.uploaderEmail == emailLower()
-        && getAfter(auditPath(pyqId)).data.uploaderUid == request.auth.uid
-        && getAfter(auditPath(pyqId)).data.status == 'published';
+        && (
+          (
+            getAfter(auditPath(pyqId)).data.status == 'published'
+            && getAfter(auditPath(pyqId)).data.uploaderEmail == emailLower()
+            && getAfter(auditPath(pyqId)).data.uploaderUid == request.auth.uid
+          )
+          ||
+          (
+            isAdmin()
+            && getAfter(auditPath(pyqId)).data.status == 'approved'
+            && !existsAfter(/databases/$(database)/documents/PYQSubmissions/$(pyqId))
+          )
+        );
       allow update, delete: if isStaff();
     }
 

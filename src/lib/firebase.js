@@ -12,6 +12,7 @@ import {
   where,
   orderBy,
   serverTimestamp,
+  writeBatch,
 } from 'firebase/firestore';
 import {
   getAuth,
@@ -205,6 +206,14 @@ export async function revokeContributor(email) {
 }
 
 /**
+ * Fetch private PYQ uploader audit records. Firestore rules restrict this to Admin.
+ */
+export async function fetchPyqUploadAudits() {
+  const snapshot = await getDocs(collection(db, 'PYQUploadAudit'));
+  return snapshot.docs.map((d) => ({ id: d.id, ...d.data() }));
+}
+
+/**
  * Fetch pending community submissions (for signed-in moderators).
  */
 export async function fetchPendingSubmissions() {
@@ -284,8 +293,12 @@ export async function submitResourceToFirestore(payload, { userRole = 'student' 
     throw new Error('Only approved contributors or admins can upload PYQ papers.');
   }
 
-  const targetCollection = isSyllabus ? 'Syllabus' : 'PYQs';
+  const user = auth.currentUser;
+  if (!user?.email || !user?.uid) {
+    throw new Error('Please sign in with your Firebase account before uploading.');
+  }
 
+  const targetCollection = isSyllabus ? 'Syllabus' : 'PYQs';
   const docData = {
     subject: payload.subject,
     subjectCode: payload.subjectCode || '',
@@ -303,8 +316,34 @@ export async function submitResourceToFirestore(payload, { userRole = 'student' 
     createdAt: serverTimestamp(),
   };
 
-  const docRef = await addDoc(collection(db, targetCollection), docData);
-  return { id: docRef.id, targetCollection, ...docData };
+  // Syllabus remains Admin-only and does not need a PYQ uploader audit record.
+  if (isSyllabus) {
+    const docRef = await addDoc(collection(db, targetCollection), docData);
+    return { id: docRef.id, targetCollection, ...docData };
+  }
+
+  // Publish the public PYQ and its private audit record atomically.
+  const pyqRef = doc(collection(db, 'PYQs'));
+  const auditRef = doc(db, 'PYQUploadAudit', pyqRef.id);
+  const publicData = { ...docData, uploadAuditId: auditRef.id };
+  const auditData = {
+    uploaderEmail: user.email.toLowerCase(),
+    uploaderUid: user.uid,
+    displayName: docData.uploadedBy,
+    subject: docData.subject,
+    sem: docData.sem,
+    branch: docData.branch,
+    year: docData.year,
+    pyqId: pyqRef.id,
+    submissionId: null,
+    status: 'published',
+    createdAt: serverTimestamp(),
+  };
+  const batch = writeBatch(db);
+  batch.set(pyqRef, publicData);
+  batch.set(auditRef, auditData);
+  await batch.commit();
+  return { id: pyqRef.id, targetCollection: 'PYQs', ...publicData };
 }
 
 /**
@@ -314,14 +353,18 @@ export async function submitPyqSubmission(payload, { userRole = 'student' } = {}
   if (userRole !== 'contributor') {
     throw new Error('Only approved contributors can submit PYQ papers for review.');
   }
-  const currentEmail = auth.currentUser?.email?.toLowerCase();
-  if (!currentEmail) {
+  const user = auth.currentUser;
+  const currentEmail = user?.email?.toLowerCase();
+  if (!currentEmail || !user?.uid) {
     throw new Error('Please sign in with your approved contributor account.');
   }
   const contributorSnap = await getDoc(doc(db, 'ApprovedContributors', currentEmail));
   if (!contributorSnap.exists()) {
     throw new Error('Your account is not an approved contributor.');
   }
+
+  const submissionRef = doc(collection(db, 'PYQSubmissions'));
+  const auditRef = doc(db, 'PYQUploadAudit', submissionRef.id);
   const docData = {
     subject: payload.subject,
     subjectCode: payload.subjectCode || '',
@@ -333,26 +376,62 @@ export async function submitPyqSubmission(payload, { userRole = 'student' } = {}
     url: payload.url,
     publicId: payload.publicId || '',
     uploadedBy: payload.uploadedBy || contributorSnap.data().name || currentEmail,
-    submittedBy: currentEmail,
+    uploadAuditId: auditRef.id,
     status: 'pending',
     createdAt: serverTimestamp(),
   };
-  const docRef = await addDoc(collection(db, 'PYQSubmissions'), docData);
-  return { id: docRef.id, ...docData };
+  const auditData = {
+    uploaderEmail: currentEmail,
+    uploaderUid: user.uid,
+    displayName: docData.uploadedBy,
+    subject: docData.subject,
+    sem: docData.sem,
+    branch: docData.branch,
+    year: docData.year,
+    pyqId: null,
+    submissionId: submissionRef.id,
+    status: 'pending',
+    createdAt: serverTimestamp(),
+  };
+  const batch = writeBatch(db);
+  batch.set(submissionRef, docData);
+  batch.set(auditRef, auditData);
+  await batch.commit();
+  return { id: submissionRef.id, ...docData };
 }
 
 export async function approveSubmission(submission) {
   const targetCollection = submission.resourceType === 'syllabus' ? 'Syllabus' : 'PYQs';
-  const { id, status: _status, createdAt: _createdAt, ...rest } = submission;
+  const {
+    id,
+    status: _status,
+    createdAt: _createdAt,
+    submittedBy: _submittedBy,
+    submittedByUid: _submittedByUid,
+    uploadAuditId,
+    ...rest
+  } = submission;
 
-  const created = await addDoc(collection(db, targetCollection), {
+  const createdRef = doc(collection(db, targetCollection));
+  const publicData = {
     ...rest,
+    ...(uploadAuditId ? { uploadAuditId } : {}),
     status: 'approved',
     approvedAt: new Date().toLocaleDateString('en-GB'),
-  });
+  };
 
-  await deleteDoc(doc(db, 'PYQSubmissions', id));
-  return { id: created.id, ...rest };
+  const batch = writeBatch(db);
+  batch.set(createdRef, publicData);
+  if (uploadAuditId && targetCollection === 'PYQs') {
+    batch.update(doc(db, 'PYQUploadAudit', uploadAuditId), {
+      pyqId: createdRef.id,
+      status: 'approved',
+      approvedAt: serverTimestamp(),
+    });
+  }
+  batch.delete(doc(db, 'PYQSubmissions', id));
+  await batch.commit();
+  return { id: createdRef.id, ...publicData };
 }
 
 export async function rejectSubmission(submissionId) {

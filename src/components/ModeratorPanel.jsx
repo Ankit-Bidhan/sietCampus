@@ -247,10 +247,10 @@ export default function ModeratorPanel({
                     }`}>{audit.status || 'unknown'}</span>
                   </div>
                   <div className="break-all text-xs text-slate-700">
-                    **Verified email:** {audit.uploaderEmail || 'Unavailable'}
+                    <strong>Verified email:</strong> {audit.uploaderEmail || 'Unavailable'}
                   </div>
                   <div className="break-all text-[11px] text-slate-500">
-                    **Firebase UID:** {audit.uploaderUid || 'Unavailable'}
+                    <strong>Firebase UID:</strong> {audit.uploaderUid || 'Unavailable'}
                   </div>
                   <div className="text-xs text-slate-600">
                     {audit.subject || 'PYQ'} · Sem {audit.sem ?? '—'} · {audit.year ?? '—'} · {getBranchLabel(audit.branch)}

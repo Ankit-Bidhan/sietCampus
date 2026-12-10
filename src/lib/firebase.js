@@ -12,6 +12,7 @@ import {
   where,
   orderBy,
   serverTimestamp,
+  writeBatch,
 } from 'firebase/firestore';
 import {
   getAuth,
@@ -147,23 +148,31 @@ export async function fetchApprovedContributors() {
  *    and maps `RollIndex/{rollNo}` -> `{ email }`.
  * 3. Removes the request from `ContributorRequests`.
  */
-export async function approveContributorRequest(request, { createAuthAccount = true, initialPassword = '' } = {}) {
+function createOneTimeRandomPassword() {
+  // A strong, unshared password is used only to create the Auth account.
+  // The contributor replaces it through Firebase's password-reset email.
+  const bytes = new Uint8Array(32);
+  globalThis.crypto.getRandomValues(bytes);
+  return Array.from(bytes, (byte) => byte.toString(16).padStart(2, '0')).join('');
+}
+
+export async function approveContributorRequest(request, { createAuthAccount = true } = {}) {
   const email = request.email.trim().toLowerCase();
   const rollNo = String(request.rollNo).trim();
 
   let authStatus = 'linked-existing';
+  let emailStatus = 'not-sent';
 
   if (createAuthAccount) {
-    const tempPassword = initialPassword.trim() || 'login123';
     const secondaryApp =
       getApps().find((a) => a.name === 'SecondaryAuth') ||
       initializeApp(firebaseConfig, 'SecondaryAuth');
     const secondaryAuth = getAuth(secondaryApp);
 
     try {
-      await createUserWithEmailAndPassword(secondaryAuth, email, tempPassword);
-      await signOut(secondaryAuth);
-      authStatus = initialPassword.trim() ? 'created-with-password' : 'created-temp-password';
+      const oneTimePassword = createOneTimeRandomPassword();
+      await createUserWithEmailAndPassword(secondaryAuth, email, oneTimePassword);
+      authStatus = 'created';
     } catch (err) {
       if (err?.code === 'auth/email-already-in-use') {
         authStatus = 'already-exists';
@@ -171,6 +180,9 @@ export async function approveContributorRequest(request, { createAuthAccount = t
         throw err;
       }
     }
+
+    // Never leave the secondary Auth instance signed in as the newly-created user.
+    await signOut(secondaryAuth).catch(() => {});
   }
 
   // Ensure RollIndex maps rollNo -> email so they can log in with Roll No. OR Email
@@ -193,7 +205,24 @@ export async function approveContributorRequest(request, { createAuthAccount = t
   await setDoc(doc(db, 'ApprovedContributors', email), approvedDoc, { merge: true });
   await deleteDoc(doc(db, 'ContributorRequests', request.id));
 
-  return { approvedDoc, authStatus };
+  // Send the setup link only for a newly-created account. Existing accounts
+  // keep their current password and are not sent an unsolicited reset email.
+  if (authStatus === 'created') {
+    try {
+      const secondaryApp =
+        getApps().find((a) => a.name === 'SecondaryAuth') ||
+        initializeApp(firebaseConfig, 'SecondaryAuth');
+      await sendPasswordResetEmail(getAuth(secondaryApp), email);
+      emailStatus = 'sent';
+    } catch (err) {
+      console.error('Contributor approved, but password setup email could not be sent:', err);
+      emailStatus = 'failed';
+    }
+  } else {
+    emailStatus = 'existing-account';
+  }
+
+  return { approvedDoc, authStatus, emailStatus };
 }
 
 export async function rejectContributorRequest(requestId) {
@@ -202,6 +231,32 @@ export async function rejectContributorRequest(requestId) {
 
 export async function revokeContributor(email) {
   await deleteDoc(doc(db, 'ApprovedContributors', email.toLowerCase()));
+}
+
+/**
+ * Fetch private PYQ uploader audit records. Firestore rules restrict this to Admin.
+ */
+export async function fetchPyqUploadAudits() {
+  const snapshot = await getDocs(collection(db, 'PYQUploadAudit'));
+  return snapshot.docs.map((d) => ({ id: d.id, ...d.data() }));
+}
+
+/**
+ * Contributors can read only their own audit history. Firestore rules also
+ * require both the authenticated email and UID to match every returned record.
+ */
+export async function fetchMyPyqUploadAudits() {
+  const user = auth.currentUser;
+  if (!user?.email || !user?.uid) {
+    throw new Error('Please sign in to view your contributor dashboard.');
+  }
+  const q = query(
+    collection(db, 'PYQUploadAudit'),
+    where('uploaderEmail', '==', user.email.toLowerCase()),
+    where('uploaderUid', '==', user.uid),
+  );
+  const snapshot = await getDocs(q);
+  return snapshot.docs.map((d) => ({ id: d.id, ...d.data() }));
 }
 
 /**
@@ -284,8 +339,12 @@ export async function submitResourceToFirestore(payload, { userRole = 'student' 
     throw new Error('Only approved contributors or admins can upload PYQ papers.');
   }
 
-  const targetCollection = isSyllabus ? 'Syllabus' : 'PYQs';
+  const user = auth.currentUser;
+  if (!user?.email || !user?.uid) {
+    throw new Error('Please sign in with your Firebase account before uploading.');
+  }
 
+  const targetCollection = isSyllabus ? 'Syllabus' : 'PYQs';
   const docData = {
     subject: payload.subject,
     subjectCode: payload.subjectCode || '',
@@ -303,8 +362,34 @@ export async function submitResourceToFirestore(payload, { userRole = 'student' 
     createdAt: serverTimestamp(),
   };
 
-  const docRef = await addDoc(collection(db, targetCollection), docData);
-  return { id: docRef.id, targetCollection, ...docData };
+  // Syllabus remains Admin-only and does not need a PYQ uploader audit record.
+  if (isSyllabus) {
+    const docRef = await addDoc(collection(db, targetCollection), docData);
+    return { id: docRef.id, targetCollection, ...docData };
+  }
+
+  // Publish the public PYQ and its private audit record atomically.
+  const pyqRef = doc(collection(db, 'PYQs'));
+  const auditRef = doc(db, 'PYQUploadAudit', pyqRef.id);
+  const publicData = { ...docData, uploadAuditId: auditRef.id };
+  const auditData = {
+    uploaderEmail: user.email.toLowerCase(),
+    uploaderUid: user.uid,
+    displayName: docData.uploadedBy,
+    subject: docData.subject,
+    sem: docData.sem,
+    branch: docData.branch,
+    year: docData.year,
+    pyqId: pyqRef.id,
+    submissionId: null,
+    status: 'published',
+    createdAt: serverTimestamp(),
+  };
+  const batch = writeBatch(db);
+  batch.set(pyqRef, publicData);
+  batch.set(auditRef, auditData);
+  await batch.commit();
+  return { id: pyqRef.id, targetCollection: 'PYQs', ...publicData };
 }
 
 /**
@@ -314,14 +399,18 @@ export async function submitPyqSubmission(payload, { userRole = 'student' } = {}
   if (userRole !== 'contributor') {
     throw new Error('Only approved contributors can submit PYQ papers for review.');
   }
-  const currentEmail = auth.currentUser?.email?.toLowerCase();
-  if (!currentEmail) {
+  const user = auth.currentUser;
+  const currentEmail = user?.email?.toLowerCase();
+  if (!currentEmail || !user?.uid) {
     throw new Error('Please sign in with your approved contributor account.');
   }
   const contributorSnap = await getDoc(doc(db, 'ApprovedContributors', currentEmail));
   if (!contributorSnap.exists()) {
     throw new Error('Your account is not an approved contributor.');
   }
+
+  const submissionRef = doc(collection(db, 'PYQSubmissions'));
+  const auditRef = doc(db, 'PYQUploadAudit', submissionRef.id);
   const docData = {
     subject: payload.subject,
     subjectCode: payload.subjectCode || '',
@@ -333,35 +422,104 @@ export async function submitPyqSubmission(payload, { userRole = 'student' } = {}
     url: payload.url,
     publicId: payload.publicId || '',
     uploadedBy: payload.uploadedBy || contributorSnap.data().name || currentEmail,
-    submittedBy: currentEmail,
+    uploadAuditId: auditRef.id,
     status: 'pending',
     createdAt: serverTimestamp(),
   };
-  const docRef = await addDoc(collection(db, 'PYQSubmissions'), docData);
-  return { id: docRef.id, ...docData };
+  const auditData = {
+    uploaderEmail: currentEmail,
+    uploaderUid: user.uid,
+    displayName: docData.uploadedBy,
+    subject: docData.subject,
+    sem: docData.sem,
+    branch: docData.branch,
+    year: docData.year,
+    pyqId: null,
+    submissionId: submissionRef.id,
+    status: 'pending',
+    createdAt: serverTimestamp(),
+  };
+  const batch = writeBatch(db);
+  batch.set(submissionRef, docData);
+  batch.set(auditRef, auditData);
+  await batch.commit();
+  return { id: submissionRef.id, ...docData };
 }
 
 export async function approveSubmission(submission) {
   const targetCollection = submission.resourceType === 'syllabus' ? 'Syllabus' : 'PYQs';
-  const { id, status: _status, createdAt: _createdAt, ...rest } = submission;
+  const {
+    id,
+    status: _status,
+    createdAt: _createdAt,
+    submittedBy: _submittedBy,
+    submittedByUid: _submittedByUid,
+    uploadAuditId,
+    ...rest
+  } = submission;
 
-  const created = await addDoc(collection(db, targetCollection), {
+  const createdRef = targetCollection === 'PYQs' && uploadAuditId
+    ? doc(db, 'PYQs', id)
+    : doc(collection(db, targetCollection));
+  const publicData = {
     ...rest,
+    ...(uploadAuditId ? { uploadAuditId } : {}),
     status: 'approved',
     approvedAt: new Date().toLocaleDateString('en-GB'),
-  });
+  };
 
-  await deleteDoc(doc(db, 'PYQSubmissions', id));
-  return { id: created.id, ...rest };
+  const batch = writeBatch(db);
+  batch.set(createdRef, publicData);
+  if (uploadAuditId && targetCollection === 'PYQs') {
+    batch.update(doc(db, 'PYQUploadAudit', uploadAuditId), {
+      pyqId: createdRef.id,
+      status: 'approved',
+      approvedAt: serverTimestamp(),
+    });
+  }
+  batch.delete(doc(db, 'PYQSubmissions', id));
+  await batch.commit();
+  return { id: createdRef.id, ...publicData };
 }
 
-export async function rejectSubmission(submissionId) {
-  await deleteDoc(doc(db, 'PYQSubmissions', submissionId));
+export async function rejectSubmission(submission) {
+  const batch = writeBatch(db);
+  batch.delete(doc(db, 'PYQSubmissions', submission.id));
+
+  // New submissions have a matching audit record. Legacy submissions do not.
+  if (submission.uploadAuditId) {
+    batch.update(doc(db, 'PYQUploadAudit', submission.uploadAuditId), {
+      status: 'rejected',
+      rejectedAt: serverTimestamp(),
+    });
+  }
+
+  await batch.commit();
 }
 
 export async function deletePublishedResource(id, resourceType = 'pyq') {
   const targetCollection = resourceType === 'syllabus' ? 'Syllabus' : 'PYQs';
-  await deleteDoc(doc(db, targetCollection, id));
+  if (targetCollection === 'Syllabus') {
+    await deleteDoc(doc(db, targetCollection, id));
+    return;
+  }
+
+  const pyqRef = doc(db, 'PYQs', id);
+  const pyqSnap = await getDoc(pyqRef);
+  const auditId = pyqSnap.exists() ? pyqSnap.data()?.uploadAuditId : null;
+
+  if (!auditId) {
+    await deleteDoc(pyqRef);
+    return;
+  }
+
+  const batch = writeBatch(db);
+  batch.delete(pyqRef);
+  batch.update(doc(db, 'PYQUploadAudit', auditId), {
+    status: 'deleted',
+    deletedAt: serverTimestamp(),
+  });
+  await batch.commit();
 }
 
 /**

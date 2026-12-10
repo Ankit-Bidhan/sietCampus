@@ -6,6 +6,7 @@ import SyllabusBrowser from './components/SyllabusBrowser';
 import ContributeSection from './components/ContributeSection';
 import ModeratorModal from './components/ModeratorModal';
 import ModeratorPanel from './components/ModeratorPanel';
+import ContributorDashboard from './components/ContributorDashboard';
 import PdfPreviewModal from './components/PdfPreviewModal';
 import Footer from './components/Footer';
 import { SYLLABUS_DATA } from './data/syllabusData';
@@ -18,6 +19,8 @@ import {
   fetchLiveSyllabus,
   fetchPYQs,
   fetchPendingSubmissions,
+  fetchPyqUploadAudits,
+  fetchMyPyqUploadAudits,
   rejectContributorRequest,
   rejectSubmission,
   revokeContributor,
@@ -45,6 +48,7 @@ export default function App() {
   const [pyqInitialSearch, setPyqInitialSearch] = useState('');
   const [contributePrefill, setContributePrefill] = useState(null);
 
+  const [firebaseUser, setFirebaseUser] = useState(null);
   const [moderator, setModerator] = useState(() => {
     try {
       return JSON.parse(localStorage.getItem('cc_moderator_v1') || 'null');
@@ -56,6 +60,9 @@ export default function App() {
   const [requests, setRequests] = useState([]);
   const [approvedContributors, setApprovedContributors] = useState([]);
   const [submissions, setSubmissions] = useState([]);
+  const [pyqUploadAudits, setPyqUploadAudits] = useState([]);
+  const [myPyqUploadAudits, setMyPyqUploadAudits] = useState([]);
+  const [loadingMyDashboard, setLoadingMyDashboard] = useState(false);
   const [loadingAdminData, setLoadingAdminData] = useState(false);
   const [toast, setToast] = useState(null);
 
@@ -91,12 +98,15 @@ export default function App() {
   // Sync Firebase Auth state
   useEffect(() => {
     const unsub = subscribeAuthState((user) => {
+      setFirebaseUser(user || null);
       if (!user) {
         setModerator(null);
         localStorage.removeItem('cc_moderator_v1');
         setRequests([]);
         setApprovedContributors([]);
         setSubmissions([]);
+        setPyqUploadAudits([]);
+        setMyPyqUploadAudits([]);
       }
     });
     return unsub;
@@ -106,14 +116,16 @@ export default function App() {
     if (!moderator || (moderator.role !== 'admin' && moderator.role !== 'teacher')) return;
     setLoadingAdminData(true);
     try {
-      const [subs, reqs, contribs] = await Promise.all([
+      const [subs, reqs, contribs, audits] = await Promise.all([
         fetchPendingSubmissions(),
         moderator.role === 'admin' ? fetchContributorRequests() : Promise.resolve([]),
         moderator.role === 'admin' ? fetchApprovedContributors() : Promise.resolve([]),
+        moderator.role === 'admin' ? fetchPyqUploadAudits() : Promise.resolve([]),
       ]);
       setSubmissions(subs);
       setRequests(reqs);
       setApprovedContributors(contribs);
+      setPyqUploadAudits(audits);
     } finally {
       setLoadingAdminData(false);
     }
@@ -126,16 +138,35 @@ export default function App() {
       fetchPendingSubmissions(),
       moderator.role === 'admin' ? fetchContributorRequests() : Promise.resolve([]),
       moderator.role === 'admin' ? fetchApprovedContributors() : Promise.resolve([]),
-    ]).then(([subs, reqs, contribs]) => {
+      moderator.role === 'admin' ? fetchPyqUploadAudits() : Promise.resolve([]),
+    ]).then(([subs, reqs, contribs, audits]) => {
       if (!active) return;
       setSubmissions(subs);
       setRequests(reqs);
       setApprovedContributors(contribs);
+      setPyqUploadAudits(audits);
     });
     return () => {
       active = false;
     };
   }, [moderator]);
+
+  useEffect(() => {
+    if (moderator?.role !== 'contributor' || !firebaseUser) {
+      if (moderator?.role !== 'contributor') setMyPyqUploadAudits([]);
+      return;
+    }
+    let active = true;
+    setLoadingMyDashboard(true);
+    fetchMyPyqUploadAudits()
+      .then((audits) => { if (active) setMyPyqUploadAudits(audits); })
+      .catch((err) => {
+        console.error('Could not load contributor dashboard:', err);
+        if (active) showToast(err.message || 'Could not load your upload history.', 'error');
+      })
+      .finally(() => { if (active) setLoadingMyDashboard(false); });
+    return () => { active = false; };
+  }, [moderator, firebaseUser?.uid, showToast]);
 
   const toggleSave = (paperId) => {
     setSavedIds((prev) => {
@@ -161,7 +192,7 @@ export default function App() {
     return set.size;
   }, [pyqs]);
 
-  const handleContributionSubmitted = (docItem, meta = {}) => {
+  const handleContributionSubmitted = async (docItem, meta = {}) => {
     if (meta.mode === 'pending') {
       showToast('PYQ submitted successfully. It will be published after Admin approval.');
       return;
@@ -170,26 +201,37 @@ export default function App() {
       setLiveSyllabus((prev) => [docItem, ...prev]);
     } else {
       setPyqs((prev) => [docItem, ...prev]);
+      if (moderator?.role === 'admin') {
+        try {
+          setPyqUploadAudits(await fetchPyqUploadAudits());
+        } catch (err) {
+          console.error('Could not refresh PYQ uploader audit records:', err);
+        }
+      }
     }
     showToast('Published live to CampusConnect!');
   };
 
-  const handleApproveRequest = async (req, customPassword) => {
+  const handleApproveRequest = async (req) => {
     try {
-      const { approvedDoc, authStatus } = await approveContributorRequest(req, {
+      const { approvedDoc, authStatus, emailStatus } = await approveContributorRequest(req, {
         createAuthAccount: true,
-        initialPassword: customPassword,
       });
       setRequests((prev) => prev.filter((r) => r.id !== req.id));
       setApprovedContributors((prev) => [
         { id: approvedDoc.email, ...approvedDoc },
         ...prev.filter((c) => c.email !== approvedDoc.email),
       ]);
-      const msg =
-        authStatus === 'already-exists'
-          ? `Approved ${req.name} (existing CampusConnect login upgraded to Contributor)!`
-          : `Approved ${req.name} & created contributor login!`;
-      showToast(msg);
+
+      if (authStatus === 'already-exists') {
+        showToast(`Approved ${req.name}. Existing account and password were kept unchanged.`);
+      } else if (emailStatus === 'sent') {
+        showToast(`Approved ${req.name}. Password setup email sent to ${approvedDoc.email}.`);
+      } else if (emailStatus === 'failed') {
+        showToast(`Approved ${req.name}, but setup email failed. Use Forgot Password after checking Firebase email settings.`, 'error');
+      } else {
+        showToast(`Approved ${req.name}.`);
+      }
     } catch (err) {
       showToast(err.message || 'Could not approve request.', 'error');
     }
@@ -220,6 +262,13 @@ export default function App() {
     try {
       const published = await approveSubmission(sub);
       setSubmissions((prev) => prev.filter((s) => s.id !== sub.id));
+      if (sub.uploadAuditId) {
+        setPyqUploadAudits((prev) => prev.map((audit) =>
+          audit.id === sub.uploadAuditId
+            ? { ...audit, status: 'approved', pyqId: published.id }
+            : audit
+        ));
+      }
       if (sub.resourceType === 'syllabus') {
         setLiveSyllabus((prev) => [published, ...prev]);
       } else {
@@ -227,14 +276,28 @@ export default function App() {
       }
       showToast(`Approved "${sub.subject}"!`);
     } catch (err) {
+      console.error('[PYQ approval failed]', {
+        code: err?.code,
+        message: err?.message,
+        name: err?.name,
+        submissionId: sub?.id,
+        uploadAuditId: sub?.uploadAuditId,
+      }, err);
       showToast(err.message || 'Approval failed.', 'error');
     }
   };
 
-  const handleRejectSubmission = async (id) => {
+  const handleRejectSubmission = async (submission) => {
     try {
-      await rejectSubmission(id);
-      setSubmissions((prev) => prev.filter((s) => s.id !== id));
+      await rejectSubmission(submission);
+      setSubmissions((prev) => prev.filter((s) => s.id !== submission.id));
+      if (submission.uploadAuditId) {
+        setPyqUploadAudits((prev) => prev.map((audit) =>
+          audit.id === submission.uploadAuditId
+            ? { ...audit, status: 'rejected' }
+            : audit
+        ));
+      }
       showToast('Submission removed.');
     } catch (err) {
       showToast(err.message || 'Could not remove submission.', 'error');
@@ -285,6 +348,7 @@ export default function App() {
         moderator={moderator}
         onOpenAuth={() => setAuthModalOpen(true)}
         onSignOut={handleSignOut}
+        onOpenContributorDashboard={() => jumpToTab('contributor-dashboard')}
         pendingCount={requests.length + submissions.length}
       />
 
@@ -359,12 +423,21 @@ export default function App() {
           />
         )}
 
+        {activeTab === 'contributor-dashboard' && moderator?.role === 'contributor' && (
+          <ContributorDashboard
+            contributor={moderator}
+            audits={myPyqUploadAudits}
+            loading={loadingMyDashboard}
+          />
+        )}
+
         {activeTab === 'moderator' && isModeratorOrTeacher && (
           <ModeratorPanel
             moderator={moderator}
             requests={requests}
             approvedContributors={approvedContributors}
             submissions={submissions}
+            pyqUploadAudits={pyqUploadAudits}
             loading={loadingAdminData}
             onApproveRequest={handleApproveRequest}
             onRejectRequest={handleRejectRequest}

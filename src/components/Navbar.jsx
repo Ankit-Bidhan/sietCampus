@@ -7,6 +7,7 @@ export default function Navbar({
   moderator,
   onOpenAuth,
   onSignOut,
+  onOpenContributorDashboard,
   pendingCount,
 }) {
   const tabs = [
@@ -104,9 +105,18 @@ export default function Navbar({
                     )}
                   </button>
                 ) : (
-                  <span className="inline-flex items-center gap-1 rounded-lg bg-white/10 px-2.5 py-1.5 text-xs font-semibold text-white">
+                  <button
+                    type="button"
+                    onClick={onOpenContributorDashboard}
+                    title="Open my contributor dashboard"
+                    className={`inline-flex items-center gap-1 rounded-lg px-2.5 py-1.5 text-xs font-semibold transition ${
+                      activeTab === 'contributor-dashboard'
+                        ? 'bg-emerald-400 text-slate-950'
+                        : 'bg-white/10 text-white hover:bg-white/20'
+                    }`}
+                  >
                     <span className="max-w-[90px] truncate sm:max-w-none">{moderator.name}</span>
-                  </span>
+                  </button>
                 )}
                 <button
                   type="button"

@@ -1,0 +1,239 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+
+    function isLoggedIn() {
+      return request.auth != null && request.auth.token.email != null;
+    }
+
+    function emailLower() {
+      return request.auth.token.email.lower();
+    }
+
+    function isAdmin() {
+      return isLoggedIn() && emailLower() == 'ankitbidhanjaat@gmail.com';
+    }
+
+    function isStaff() {
+      return isAdmin() ||
+        (isLoggedIn() &&
+         exists(/databases/$(database)/documents/StaffEmails/$(emailLower())));
+    }
+
+    function isApprovedContributor() {
+      return isLoggedIn() &&
+        exists(/databases/$(database)/documents/ApprovedContributors/$(emailLower()));
+    }
+
+    function canUploadPyq() {
+      return isStaff() || isApprovedContributor();
+    }
+
+    function isOwnStudentRecord(studentData) {
+      return isLoggedIn() &&
+        studentData.email is string &&
+        emailLower() == studentData.email.lower();
+    }
+
+    function auditPath(auditId) {
+      return /databases/$(database)/documents/PYQUploadAudit/$(auditId);
+    }
+
+    function auditMatchesUploader(auditData) {
+      return isLoggedIn()
+        && auditData.uploaderEmail == emailLower()
+        && auditData.uploaderUid == request.auth.uid;
+    }
+
+    match /RollIndex/{roll} {
+      allow get: if true;
+      allow list: if false;
+      allow write: if isStaff();
+    }
+
+    match /StaffEmails/{email} {
+      allow read: if isLoggedIn();
+      allow write: if isAdmin();
+    }
+
+    match /ContributorRequests/{requestId} {
+      allow create: if request.resource.data.keys().hasAll([
+          'name', 'email', 'rollNo', 'branch', 'currentYear', 'status'
+        ])
+        && request.resource.data.status == 'pending'
+        && request.resource.data.name is string
+        && request.resource.data.name.size() >= 2
+        && request.resource.data.email is string
+        && request.resource.data.email.matches('^[^@\\s]+@[^@\\s]+\\.[^@\\s]+$')
+        && request.resource.data.rollNo is string
+        && request.resource.data.rollNo.size() >= 4;
+
+      allow read: if isStaff() ||
+        (isLoggedIn() &&
+         resource.data.email is string &&
+         resource.data.email.lower() == emailLower());
+
+      allow update, delete: if isAdmin();
+    }
+
+    match /ApprovedContributors/{email} {
+      allow get: if isStaff() || (isLoggedIn() && emailLower() == email.lower());
+      allow list: if isStaff();
+      allow create, update, delete: if isAdmin();
+    }
+
+    match /Students/{studentId} {
+      allow read: if isLoggedIn();
+      allow create, delete: if isStaff();
+      allow update: if isStaff() || isOwnStudentRecord(resource.data);
+    }
+
+    match /Teachers/{teacherId} {
+      allow read: if isLoggedIn();
+      allow write: if isAdmin();
+    }
+
+    match /Attendance/{recordId} {
+      allow read: if isLoggedIn();
+      allow write: if isStaff();
+    }
+
+    match /Complaints/{complaintId} {
+      allow read, create: if isLoggedIn();
+      allow update, delete: if isStaff();
+    }
+
+    match /Notifications/{notifId} {
+      allow read: if isLoggedIn();
+      allow create: if isStaff() || (
+        request.resource.data.recipientEmail == 'ankitbidhanjaat@gmail.com'
+        && request.resource.data.eventType in [
+          'contributor_request',
+          'pyq_submission'
+        ]
+      );
+      allow update, delete: if isAdmin();
+    }
+
+    match /mail/{mailId} {
+      allow create: if isStaff() || (
+        request.resource.data.to is list
+        && request.resource.data.to.size() == 1
+        && request.resource.data.to[0] == 'ankitbidhanjaat@gmail.com'
+      );
+      allow read, update, delete: if isAdmin();
+    }
+
+    match /CancelledClasses/{classId} {
+      allow read: if isLoggedIn();
+      allow write: if isStaff();
+    }
+
+    // Public PYQ data contains no uploader email or UID.
+    // New uploads must be paired atomically with a private audit record.
+    match /PYQs/{pyqId} {
+      allow read: if true;
+      allow create: if (
+        (
+          canUploadPyq()
+          && request.resource.data.uploadAuditId == pyqId
+          && existsAfter(auditPath(pyqId))
+          && getAfter(auditPath(pyqId)).data.pyqId == pyqId
+          && (
+            (
+              getAfter(auditPath(pyqId)).data.status == 'published'
+              && getAfter(auditPath(pyqId)).data.uploaderEmail == emailLower()
+              && getAfter(auditPath(pyqId)).data.uploaderUid == request.auth.uid
+            )
+            ||
+            (
+              isAdmin()
+              && getAfter(auditPath(pyqId)).data.status == 'approved'
+              && getAfter(auditPath(pyqId)).data.submissionId == pyqId
+            )
+          )
+        )
+        ||
+        // Allow Admin to approve older submissions created before audit tracking.
+        (isAdmin() && !('uploadAuditId' in request.resource.data))
+      );
+      allow update, delete: if isStaff();
+    }
+
+    // Pending submissions are created only by approved contributors and
+    // paired atomically with their private audit record.
+    match /PYQSubmissions/{submissionId} {
+      allow create: if isApprovedContributor()
+        && request.resource.data.uploadAuditId == submissionId
+        && existsAfter(auditPath(submissionId))
+        && getAfter(auditPath(submissionId)).data.submissionId == submissionId
+        && getAfter(auditPath(submissionId)).data.uploaderEmail == emailLower()
+        && getAfter(auditPath(submissionId)).data.uploaderUid == request.auth.uid
+        && getAfter(auditPath(submissionId)).data.status == 'pending';
+      allow read, update, delete: if isStaff();
+    }
+
+    // Private uploader identity: Admin can inspect all records; a contributor
+    // can read only records matching both their verified email and Firebase UID.
+    match /PYQUploadAudit/{auditId} {
+      allow get, list: if isAdmin() || auditMatchesUploader(resource.data);
+
+      allow create: if canUploadPyq()
+        && auditMatchesUploader(request.resource.data)
+        && request.resource.data.keys().hasAll([
+          'uploaderEmail', 'uploaderUid', 'displayName',
+          'subject', 'sem', 'branch', 'year',
+          'pyqId', 'submissionId', 'status', 'createdAt'
+        ])
+        && (
+          (
+            request.resource.data.status == 'published'
+            && request.resource.data.pyqId == auditId
+            && request.resource.data.submissionId == null
+            && existsAfter(/databases/$(database)/documents/PYQs/$(auditId))
+            && getAfter(/databases/$(database)/documents/PYQs/$(auditId)).data.uploadAuditId == auditId
+          )
+          ||
+          (
+            isApprovedContributor()
+            && request.resource.data.status == 'pending'
+            && request.resource.data.submissionId == auditId
+            && request.resource.data.pyqId == null
+            && existsAfter(/databases/$(database)/documents/PYQSubmissions/$(auditId))
+            && getAfter(/databases/$(database)/documents/PYQSubmissions/$(auditId)).data.uploadAuditId == auditId
+          )
+        );
+
+      // Staff can process the queue; only Admin can inspect the record.
+      // The original uploader identity cannot be changed.
+      allow update: if isStaff()
+        && request.resource.data.uploaderEmail == resource.data.uploaderEmail
+        && request.resource.data.uploaderUid == resource.data.uploaderUid
+        && request.resource.data.displayName == resource.data.displayName
+        && request.resource.data.createdAt == resource.data.createdAt
+        && request.resource.data.diff(resource.data).affectedKeys().hasOnly([
+          'status', 'pyqId', 'approvedAt', 'rejectedAt', 'deletedAt'
+        ])
+        && request.resource.data.status in ['approved', 'rejected', 'published', 'deleted']
+        && (
+          request.resource.data.status != 'approved'
+          || (
+            request.resource.data.pyqId is string
+            && request.resource.data.pyqId.size() > 0
+          )
+        );
+
+      // Preserve audit history; no client-side deletion.
+      allow delete: if false;
+    }
+
+    match /Syllabus/{syllabusId} {
+      allow read: if true;
+      allow create, update, delete: if isAdmin();
+    }
+
+    match /{document=**} {
+      allow read, write: if false;
+    }
+  }
+}

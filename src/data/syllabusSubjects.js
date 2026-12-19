@@ -36,6 +36,14 @@ export const SYLLABUS_SUBJECTS = {
       'Object Oriented Programming',
       'Mathematical Concepts for AI',
     ],
+    ECE: [
+      'Analog Communication',
+      'Digital Electronics',
+      'Electronic Device',
+      'Integral Transforms & Numerical Techniques',
+      'Signal & System',
+      'Network Theory',
+    ],
   },
 };
 

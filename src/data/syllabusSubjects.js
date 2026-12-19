@@ -25,7 +25,7 @@ export const SYLLABUS_SUBJECTS = {
       'Object Oriented Programming',
       'IT Workshop (Python)',
       'Probability and Statistics',
-      'Computer Organization and Architecture',
+      'Computer Organization & Architecture',
       'Organizational Behaviour',
     ],
     CSE_AIML: [

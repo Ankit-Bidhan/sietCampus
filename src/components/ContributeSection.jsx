@@ -675,7 +675,7 @@ export default function ContributeSection({
                       <div>
                         {reqResult.mode === 'firestore' ? (
                           <>
-                            <strong>Request submitted to Admin!</strong> After approval, Admin will share your temporary password through your registered email. If Admin has not set a custom password, the default is <strong>login123</strong>. You can change it using Forgot Password after signing in.
+                            <strong>Request submitted successfully!</strong> Once the Admin approves your contributor request, a password setup/reset link will be sent to your registered email address. Please check your inbox (and Spam/Junk folder) within <strong>24 hours</strong> after approval.
                           </>
                         ) : (
                           <>

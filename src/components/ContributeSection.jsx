@@ -20,6 +20,7 @@ import {
   SEMESTERS,
   getEffectiveBranch,
 } from '../utils/academicUtils';
+import { getSyllabusSubjects } from '../data/syllabusSubjects';
 import {
   submitContributorRequest,
   submitResourceToFirestore,
@@ -73,6 +74,7 @@ export default function ContributeSection({
   const [copied, setCopied] = useState(false);
 
   const isCommonSem = Number(sem) <= 2;
+  const syllabusSubjects = getSyllabusSubjects(sem, branch);
 
   const topContributors = useMemo(() => {
     const counts = new Map();
@@ -122,6 +124,10 @@ export default function ContributeSection({
     setUploadError('');
     setUploadResult(null);
 
+    if (isAdmin && resourceType === 'syllabus' && !subject) {
+      setUploadError('Please select a subject from the list.');
+      return;
+    }
     if (!(isAdmin && resourceType === 'syllabus') && !subject.trim()) {
       setUploadError('Please enter the Subject Name.');
       return;
@@ -144,10 +150,7 @@ export default function ContributeSection({
     try {
       const uploaded = await uploadPdfToCloudinary(file, setProgress);
       const payload = {
-        subject:
-          effectiveResourceType === 'syllabus'
-            ? `Semester ${sem}${Number(sem) > 2 ? ` · ${branch}` : ''} Syllabus`
-            : subject.trim(),
+        subject: subject.trim(),
         subjectCode: effectiveResourceType === 'syllabus' ? '' : subjectCode.trim().toUpperCase(),
         sem: Number(sem),
         branch: isCommonSem ? null : branch,
@@ -290,6 +293,22 @@ export default function ContributeSection({
                 </div>
               )}
 
+              {isAdmin && resourceType === 'syllabus' && (
+                <div>
+                  <label className="mb-1 block text-xs font-semibold text-slate-700">Subject Name *</label>
+                  <select
+                    value={subject}
+                    onChange={(e) => setSubject(e.target.value)}
+                    required
+                    disabled={syllabusSubjects.length === 0}
+                    className="w-full rounded-xl border border-slate-200 bg-slate-50 px-3.5 py-2.5 text-sm outline-none transition focus:border-[#1b2a6b] focus:bg-white disabled:cursor-not-allowed disabled:opacity-60"
+                  >
+                    <option value="">{syllabusSubjects.length ? 'Select subject' : 'Subjects not configured for this semester/branch yet'}</option>
+                    {syllabusSubjects.map((name) => <option key={name} value={name}>{name}</option>)}
+                  </select>
+                </div>
+              )}
+
               {!(isAdmin && resourceType === 'syllabus') && (
               <div className="grid grid-cols-1 gap-3 sm:grid-cols-3">
                 <div className="sm:col-span-2">
@@ -327,7 +346,7 @@ export default function ContributeSection({
                   </label>
                   <select
                     value={sem}
-                    onChange={(e) => setSem(e.target.value)}
+                    onChange={(e) => { setSem(e.target.value); setSubject(''); }}
                     className="w-full rounded-xl border border-slate-200 bg-slate-50 px-3 py-2.5 text-sm font-medium outline-none focus:border-[#1b2a6b] focus:bg-white"
                   >
                     {SEMESTERS.map((s) => (
@@ -345,7 +364,7 @@ export default function ContributeSection({
                   <select
                     value={isCommonSem ? '' : branch}
                     disabled={isCommonSem}
-                    onChange={(e) => setBranch(e.target.value)}
+                    onChange={(e) => { setBranch(e.target.value); setSubject(''); }}
                     className="w-full rounded-xl border border-slate-200 bg-slate-50 px-3 py-2.5 text-sm font-medium outline-none focus:border-[#1b2a6b] focus:bg-white disabled:cursor-not-allowed disabled:opacity-60"
                   >
                     {isCommonSem ? (

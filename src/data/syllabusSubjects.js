@@ -44,6 +44,14 @@ export const SYLLABUS_SUBJECTS = {
       'Signal & System',
       'Network Theory',
     ],
+    ELECTRICAL: [
+      'Analog and Digital Electronics',
+      'Data Structures and Algorithms',
+      'Computer Organization and Architecture',
+      'Electric Power Generation',
+      'Electric Machine-I',
+      'Intellectual Property Rights and Regulatory',
+    ],
   },
 };
 

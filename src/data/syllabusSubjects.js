@@ -53,6 +53,42 @@ export const SYLLABUS_SUBJECTS = {
       'Intellectual Property Rights and Regulatory',
     ],
   },
+  4: {
+    CSE: [
+      'Advanced Programming (Java)',
+      'Design and Analysis of Algorithms',
+      'Digital Electronics',
+      'Environmental Studies',
+      'Intellectual Property Rights (IPR) & Regulatory',
+      'Principles of Programming Languages',
+    ],
+    CSE_AIML: [
+      'Data Base System',
+      'Design and Analysis of Algorithms',
+      'Environmental Studies',
+      'Internet of Things',
+      'Introduction to Machine Learning',
+      'Open Elective-I — Cyber Law and Ethics',
+      'Open Elective-I — International and Corporate Law',
+      'Open Elective-I — Intellectual Property Rights (IPR) & Regulatory',
+    ],
+    ECE: [
+      'Advanced Microprocessors and Interfacing',
+      'Analog Circuits',
+      'Electromagnetic Waves',
+      'Innovation, Startups and Entrepreneurship',
+      'Verilog HDL',
+    ],
+    ELECTRICAL: [
+      'Electrical Machine-II',
+      'Electrical Measurement and Instrumentation',
+      'Mathematics-III',
+      'Network Analysis and Synthesis',
+      'Object Oriented Programming',
+      'Elective — Intellectual Property Rights (IPR) & Regulatory',
+      'Elective — Organizational Behaviour',
+    ],
+  },
 };
 
 export function getSyllabusSubjects(semester, branch) {

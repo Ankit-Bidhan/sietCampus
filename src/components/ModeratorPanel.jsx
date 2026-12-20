@@ -8,9 +8,36 @@ import {
   UserCheck,
   Trash2,
   Users,
+  MessageSquare,
 } from 'lucide-react';
 import { getBranchLabel } from '../utils/academicUtils';
 import ContributorDashboard from './ContributorDashboard';
+
+function FeedbackAdminCard({ report, onUpdate }) {
+  const [status, setStatus] = useState(report.status || 'Pending');
+  const [statusMessage, setStatusMessage] = useState(report.statusMessage || '');
+  const isProblem = report.type === 'problem';
+  return (
+    <article className="rounded-2xl border border-slate-200 bg-white p-4 shadow-xs">
+      <div className="flex flex-wrap items-center justify-between gap-2">
+        <div className="text-sm font-bold text-slate-900">{report.type === 'problem' ? 'Problem Report' : report.type === 'suggestion' ? 'Suggestion' : 'General Feedback'}</div>
+        <span className="rounded-full bg-slate-100 px-2.5 py-1 text-[10px] font-bold text-slate-700">{report.status}</span>
+      </div>
+      <p className="mt-2 whitespace-pre-wrap text-sm text-slate-700">{report.message}</p>
+      <div className="mt-3 space-y-1 text-xs text-slate-500">
+        <p>From: {report.name || 'Anonymous'} {report.email ? `· ${report.email}` : ''}</p>
+        {isProblem && <p>Tracking ID: <strong className="select-all">{report.trackingId}</strong></p>}
+      </div>
+      {isProblem && <div className="mt-4 grid gap-2 sm:grid-cols-[150px_1fr_auto]">
+        <select value={status} onChange={e => setStatus(e.target.value)} className="rounded-lg border border-slate-200 px-2 py-2 text-xs">
+          <option>Pending</option><option>In Review</option><option>Resolved</option>
+        </select>
+        <input value={statusMessage} onChange={e => setStatusMessage(e.target.value)} maxLength={500} placeholder="Optional update shown to student" className="min-w-0 rounded-lg border border-slate-200 px-3 py-2 text-xs" />
+        <button type="button" onClick={() => onUpdate(report.id, status, statusMessage)} className="rounded-lg bg-[#1b2a6b] px-3 py-2 text-xs font-bold text-white">Save status</button>
+      </div>}
+    </article>
+  );
+}
 
 export default function ModeratorPanel({
   moderator,
@@ -18,6 +45,8 @@ export default function ModeratorPanel({
   approvedContributors,
   submissions,
   pyqUploadAudits = [],
+  feedbackReports = [],
+  onUpdateProblemStatus,
   loading,
   onApproveRequest,
   onRejectRequest,
@@ -99,6 +128,18 @@ export default function ModeratorPanel({
             >
               <Users className="h-3.5 w-3.5" />
               <span>Approved Contributors ({approvedContributors.length})</span>
+            </button>
+            <button
+              type="button"
+              onClick={() => setActiveSubTab('feedback')}
+              className={`inline-flex items-center gap-1.5 rounded-xl px-4 py-2 text-xs font-bold transition ${
+                activeSubTab === 'feedback'
+                  ? 'bg-[#1b2a6b] text-white'
+                  : 'border border-slate-200 bg-white text-slate-700 hover:bg-slate-50'
+              }`}
+            >
+              <MessageSquare className="h-3.5 w-3.5" />
+              <span>Feedback &amp; Problems ({feedbackReports.length})</span>
             </button>
           </>
         )}
@@ -274,6 +315,20 @@ export default function ModeratorPanel({
                 </div>
               ))}
             </div>
+          </div>
+        )
+      )}
+
+      {isAdmin && activeSubTab === 'feedback' && (
+        feedbackReports.length === 0 ? (
+          <div className="rounded-2xl border border-dashed border-slate-300 bg-white p-10 text-center text-xs text-slate-500">
+            No feedback or problem reports yet.
+          </div>
+        ) : (
+          <div className="space-y-3">
+            {feedbackReports.map((report) => (
+              <FeedbackAdminCard key={report.id} report={report} onUpdate={onUpdateProblemStatus} />
+            ))}
           </div>
         )
       )}

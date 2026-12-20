@@ -90,6 +90,13 @@ export const SYLLABUS_SUBJECTS = {
     ],
   },
   5: {
+    ECE: [
+      'Organizational Behaviour',
+      'Digital Signal Processing',
+      'Digital Communication',
+      'Data Structure',
+      'Antenna and Wave Propagation',
+    ],
     ELECTRICAL: [
       'Control System',
       'Electrical Drives',
@@ -126,6 +133,21 @@ export const SYLLABUS_SUBJECTS = {
       'Program Elective-II — Automata Theory',
       'Program Elective-II — Compiler Design',
       'Program Elective-II — Mobile Sensor Networks',
+    ],
+    ECE: [
+      'Computer Networks',
+      'VLSI Design',
+      'Wireless and Mobile Communication',
+      'Control System Engineering',
+      'Program Elective-I — Internet of Things',
+      'Program Elective-I — Microwave Engineering',
+      'Program Elective-I — Biomedical Electronics',
+      'Program Elective-I — Digital Image Processing',
+      'Program Elective-I — Cyber Physical Systems',
+      'Open Elective-I — Consumer Electronics',
+      'Open Elective-I — Transducers and their applications',
+      'Open Elective-I — Information Theory and Coding',
+      'Open Elective-I — Intellectual Property Rights (IPR) and Regulatory Framework',
     ],
     ELECTRICAL: [
       'Electrical materials',

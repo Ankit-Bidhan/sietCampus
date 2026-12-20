@@ -1,4 +1,4 @@
-import { BookOpen, FileText, UploadCloud, Bookmark, ShieldCheck, LogOut, LogIn } from 'lucide-react';
+import { BookOpen, FileText, UploadCloud, Bookmark, ShieldCheck, LogOut, LogIn, MessageSquare } from 'lucide-react';
 
 export default function Navbar({
   activeTab,
@@ -14,6 +14,7 @@ export default function Navbar({
     { id: 'pyq', label: 'PYQs', fullLabel: 'PYQ Papers', icon: FileText },
     { id: 'syllabus', label: 'Syllabus', fullLabel: 'Syllabus', icon: BookOpen },
     { id: 'contribute', label: 'Contribute', fullLabel: 'Contribute', icon: UploadCloud },
+    { id: 'feedback', label: 'Feedback', fullLabel: 'Feedback & Support', icon: MessageSquare },
   ];
 
   return (
@@ -145,7 +146,7 @@ export default function Navbar({
       {/* Thumb-friendly Sticky Bottom Navigation on Mobile */}
       <nav
         aria-label="Mobile Navigation"
-        className="fixed right-0 bottom-0 left-0 z-40 grid grid-cols-4 border-t border-slate-200 bg-white/95 px-1 py-1 shadow-[0_-4px_20px_rgba(15,23,42,0.08)] backdrop-blur-md md:hidden"
+        className="fixed right-0 bottom-0 left-0 z-40 grid grid-cols-5 border-t border-slate-200 bg-white/95 px-1 py-1 shadow-[0_-4px_20px_rgba(15,23,42,0.08)] backdrop-blur-md md:hidden"
       >
         {tabs.map((tab) => {
           const Icon = tab.icon;

@@ -227,6 +227,43 @@ service cloud.firestore {
       allow delete: if false;
     }
 
+
+    // Feedback: public submissions, private admin inbox, public status lookup by unguessable ID only.
+    match /Feedback/{feedbackId} {
+      allow create: if request.resource.data.keys().hasAll([
+          'type', 'name', 'email', 'message', 'status', 'trackingId', 'createdAt', 'updatedAt'
+        ])
+        && request.resource.data.type in ['problem', 'suggestion', 'feedback']
+        && request.resource.data.message is string
+        && request.resource.data.message.size() >= 10
+        && request.resource.data.message.size() <= 2000
+        && request.resource.data.name is string
+        && request.resource.data.name.size() <= 80
+        && request.resource.data.email is string
+        && request.resource.data.email.size() <= 120
+        && (
+          (request.resource.data.type == 'problem'
+            && request.resource.data.trackingId == feedbackId
+            && request.resource.data.status == 'Pending')
+          || (request.resource.data.type in ['suggestion', 'feedback']
+            && request.resource.data.trackingId == null
+            && request.resource.data.status == 'Received')
+        );
+      allow get: if isAdmin() || (
+        resource.data.type == 'problem'
+        && resource.data.trackingId == feedbackId
+      );
+      allow list: if isAdmin();
+      allow update: if isAdmin()
+        && resource.data.type == 'problem'
+        && request.resource.data.diff(resource.data).affectedKeys()
+          .hasOnly(['status', 'statusMessage', 'updatedAt'])
+        && request.resource.data.status in ['Pending', 'In Review', 'Resolved']
+        && request.resource.data.statusMessage is string
+        && request.resource.data.statusMessage.size() <= 500;
+      allow delete: if isAdmin();
+    }
+
     match /Syllabus/{syllabusId} {
       allow read: if true;
       allow create, update, delete: if isAdmin();

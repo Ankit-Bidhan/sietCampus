@@ -98,6 +98,30 @@ export const SYLLABUS_SUBJECTS = {
       'Innovation, Startups and Entrepreneurship',
     ],
   },
+  5: {
+    CSE_AIML: [
+      'Web and Internet Technology',
+      'Interactive Computer Graphics',
+      'Advance Machine Learning',
+      'Operating Systems',
+      'Open Elective-II — Digital Electronics',
+      'Open Elective-II — Innovation, Start-ups and Entrepreneurship',
+      'Open Elective-II — Bioinformatics & Computational Biology',
+    ],
+  },
+  6: {
+    CSE_AIML: [
+      'Computer Networks',
+      'Big Data Analytics',
+      'Optimization Techniques in Machine Learning',
+      'Professional Elective-I — Android and Mobile App Development',
+      'Professional Elective-I — Data and Visual Analytics in AI',
+      'Professional Elective-I — Natural Language Processing',
+      'Professional Elective-II — Image and Video Processing',
+      'Professional Elective-II — Deep Learning',
+      'Professional Elective-II — Data Mining',
+    ],
+  },
   6: {
     CSE: [
       'Computer Networks',

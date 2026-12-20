@@ -667,7 +667,13 @@ export async function submitFeedback({ type, name = '', email = '', message }) {
   if (!['problem', 'suggestion', 'feedback'].includes(type)) throw new Error('Invalid feedback type.');
   const cleanMessage = String(message || '').trim();
   if (cleanMessage.length < 10 || cleanMessage.length > 2000) throw new Error('Message must be 10–2000 characters.');
-  const trackingId = type === 'problem' ? globalThis.crypto.randomUUID().toUpperCase() : null;
+  // Short, readable public reference (9 random characters; no confusing 0/O or 1/I).
+  const alphabet = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
+  const randomBytes = new Uint8Array(9);
+  if (type === 'problem') globalThis.crypto.getRandomValues(randomBytes);
+  const trackingId = type === 'problem'
+    ? 'SIET-' + Array.from(randomBytes, (byte) => alphabet[byte % alphabet.length]).join('')
+    : null;
   const ref = trackingId
     ? doc(db, 'Feedback', trackingId)
     : doc(collection(db, 'Feedback'));

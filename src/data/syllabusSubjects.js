@@ -49,7 +49,7 @@ export const SYLLABUS_SUBJECTS = {
       'Data Structures and Algorithms',
       'Computer Organization and Architecture',
       'Electric Power Generation',
-      'Electric Machine-I',
+      'Electrical Machine-I',
       'Intellectual Property Rights and Regulatory',
     ],
   },
@@ -87,6 +87,28 @@ export const SYLLABUS_SUBJECTS = {
       'Object Oriented Programming',
       'Elective — Intellectual Property Rights (IPR) & Regulatory',
       'Elective — Organizational Behaviour',
+    ],
+  },
+  5: {
+    CSE: [
+      'Web and Internet Technology',
+      'Introduction to Database System',
+      'Machine Learning',
+      'Software Engineering',
+      'Innovation, Startups and Entrepreneurship',
+    ],
+  },
+  6: {
+    CSE: [
+      'Computer Networks',
+      'Big Data Analytics and Visualization',
+      'Operating Systems',
+      'Program Elective-I — Android and Mobile App Development',
+      'Program Elective-I — Deep Learning',
+      'Program Elective-I — Natural Language Processing',
+      'Program Elective-II — Automata Theory',
+      'Program Elective-II — Compiler Design',
+      'Program Elective-II — Mobile Sensor Networks',
     ],
   },
 };

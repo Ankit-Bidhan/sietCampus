@@ -44,6 +44,15 @@ export const SYLLABUS_SUBJECTS = {
       'Signal & System',
       'Network Theory',
     ],
+    MECHANICAL: [
+      'Oscillations, Waves and Optics',
+      'Mathematics-III',
+      'Theory of Machines',
+      'Mechanics of Solids-I',
+      'Engineering Thermodynamics',
+      'Measurement and Control',
+      'Environmental Studies',
+    ],
     ELECTRICAL: [
       'Analog and Digital Electronics',
       'Data Structures and Algorithms',
@@ -72,6 +81,14 @@ export const SYLLABUS_SUBJECTS = {
       'Open Elective-I — International and Corporate Law',
       'Open Elective-I — Intellectual Property Rights (IPR) & Regulatory',
     ],
+    MECHANICAL: [
+      'Materials Engineering',
+      'Fluid Mechanics and Machines',
+      'Mechanical Vibrations and Tribology',
+      'Mechanics of Solids-II',
+      'Manufacturing Technology',
+      'Innovation, Start-up and Entrepreneurship',
+    ],
     ECE: [
       'Advanced Microprocessors and Interfacing',
       'Analog Circuits',
@@ -90,6 +107,13 @@ export const SYLLABUS_SUBJECTS = {
     ],
   },
   5: {
+    MECHANICAL: [
+      'Heat Transfer',
+      'Production Technology',
+      'Design of Machine Elements',
+      'Mechatronics',
+      'Organizational Behaviour',
+    ],
     ECE: [
       'Organizational Behaviour',
       'Digital Signal Processing',

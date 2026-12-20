@@ -90,6 +90,14 @@ export const SYLLABUS_SUBJECTS = {
     ],
   },
   5: {
+    ELECTRICAL: [
+      'Control System',
+      'Electrical Drives',
+      'Electrical Energy Conservation and Auditing',
+      'Microprocessor and Microcontroller',
+      'Power System-I',
+      'Innovation, Startups and Entrepreneurship',
+    ],
     CSE: [
       'Web and Internet Technology',
       'Introduction to Database System',
@@ -118,6 +126,20 @@ export const SYLLABUS_SUBJECTS = {
       'Program Elective-II — Automata Theory',
       'Program Elective-II — Compiler Design',
       'Program Elective-II — Mobile Sensor Networks',
+    ],
+    ELECTRICAL: [
+      'Electrical materials',
+      'Power Electronics',
+      'Power System-II',
+      'Power System Protection and Relaying',
+      'Program Elective-I — Electrical Machine Design',
+      'Program Elective-I — Power Management',
+      'Program Elective-I — Signals and Systems',
+      'Program Elective-I — Soft Computing',
+      'Program Elective-II — Computer Networks',
+      'Program Elective-II — Electromagnetic Theory',
+      'Program Elective-II — High Voltage Engineering and FACTS Devices',
+      'Program Elective-II — VLSI Circuits',
     ],
     CSE_AIML: [
       'Computer Networks',

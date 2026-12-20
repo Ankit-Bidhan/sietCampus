@@ -9,6 +9,7 @@ import ModeratorPanel from './components/ModeratorPanel';
 import ContributorDashboard from './components/ContributorDashboard';
 import PdfPreviewModal from './components/PdfPreviewModal';
 import Footer from './components/Footer';
+import FeedbackSection from './components/FeedbackSection';
 import { SYLLABUS_DATA } from './data/syllabusData';
 import {
   approveContributorRequest,
@@ -20,6 +21,8 @@ import {
   fetchPYQs,
   fetchPendingSubmissions,
   fetchPyqUploadAudits,
+  fetchFeedbackReports,
+  updateProblemReportStatus,
   fetchMyPyqUploadAudits,
   rejectContributorRequest,
   rejectSubmission,
@@ -61,6 +64,7 @@ export default function App() {
   const [approvedContributors, setApprovedContributors] = useState([]);
   const [submissions, setSubmissions] = useState([]);
   const [pyqUploadAudits, setPyqUploadAudits] = useState([]);
+  const [feedbackReports, setFeedbackReports] = useState([]);
   const [myPyqUploadAudits, setMyPyqUploadAudits] = useState([]);
   const [loadingMyDashboard, setLoadingMyDashboard] = useState(false);
   const [loadingAdminData, setLoadingAdminData] = useState(false);
@@ -116,16 +120,18 @@ export default function App() {
     if (!moderator || (moderator.role !== 'admin' && moderator.role !== 'teacher')) return;
     setLoadingAdminData(true);
     try {
-      const [subs, reqs, contribs, audits] = await Promise.all([
+      const [subs, reqs, contribs, audits, feedback] = await Promise.all([
         fetchPendingSubmissions(),
         moderator.role === 'admin' ? fetchContributorRequests() : Promise.resolve([]),
         moderator.role === 'admin' ? fetchApprovedContributors() : Promise.resolve([]),
         moderator.role === 'admin' ? fetchPyqUploadAudits() : Promise.resolve([]),
+        moderator.role === 'admin' ? fetchFeedbackReports() : Promise.resolve([]),
       ]);
       setSubmissions(subs);
       setRequests(reqs);
       setApprovedContributors(contribs);
       setPyqUploadAudits(audits);
+      setFeedbackReports(feedback);
     } finally {
       setLoadingAdminData(false);
     }
@@ -139,12 +145,14 @@ export default function App() {
       moderator.role === 'admin' ? fetchContributorRequests() : Promise.resolve([]),
       moderator.role === 'admin' ? fetchApprovedContributors() : Promise.resolve([]),
       moderator.role === 'admin' ? fetchPyqUploadAudits() : Promise.resolve([]),
-    ]).then(([subs, reqs, contribs, audits]) => {
+      moderator.role === 'admin' ? fetchFeedbackReports() : Promise.resolve([]),
+    ]).then(([subs, reqs, contribs, audits, feedback]) => {
       if (!active) return;
       setSubmissions(subs);
       setRequests(reqs);
       setApprovedContributors(contribs);
       setPyqUploadAudits(audits);
+      setFeedbackReports(feedback);
     });
     return () => {
       active = false;
@@ -210,6 +218,18 @@ export default function App() {
       }
     }
     showToast('Published live to CampusConnect!');
+  };
+
+  const handleUpdateProblemStatus = async (reportId, status, statusMessage) => {
+    try {
+      await updateProblemReportStatus(reportId, status, statusMessage);
+      setFeedbackReports((prev) => prev.map((item) => item.id === reportId
+        ? { ...item, status, statusMessage }
+        : item));
+      showToast('Problem report status updated.');
+    } catch (err) {
+      showToast(err.message || 'Could not update report status.', 'error');
+    }
   };
 
   const handleApproveRequest = async (req) => {
@@ -406,6 +426,8 @@ export default function App() {
           />
         )}
 
+        {activeTab === 'feedback' && <FeedbackSection />}
+
         {activeTab === 'contribute' && (
           <ContributeSection
             key={`contrib-${moderator?.role || 'guest'}-${contributePrefill?.resourceType || 'pyq'}-${contributePrefill?.sem || ''}-${contributePrefill?.branch || ''}`}
@@ -438,6 +460,8 @@ export default function App() {
             approvedContributors={approvedContributors}
             submissions={submissions}
             pyqUploadAudits={pyqUploadAudits}
+          feedbackReports={feedbackReports}
+          onUpdateProblemStatus={handleUpdateProblemStatus}
             loading={loadingAdminData}
             onApproveRequest={handleApproveRequest}
             onRejectRequest={handleRejectRequest}

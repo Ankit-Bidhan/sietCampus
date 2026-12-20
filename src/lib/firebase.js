@@ -6,6 +6,7 @@ import {
   getDoc,
   addDoc,
   setDoc,
+  updateDoc,
   deleteDoc,
   doc,
   query,
@@ -658,6 +659,59 @@ export async function resetUserPassword(identifier) {
   } catch (err) {
     throw new Error(mapAuthError(err));
   }
+}
+
+
+/** Feedback and problem reports. Tracking IDs are random document IDs. */
+export async function submitFeedback({ type, name = '', email = '', message }) {
+  if (!['problem', 'suggestion', 'feedback'].includes(type)) throw new Error('Invalid feedback type.');
+  const cleanMessage = String(message || '').trim();
+  if (cleanMessage.length < 10 || cleanMessage.length > 2000) throw new Error('Message must be 10–2000 characters.');
+  const trackingId = type === 'problem' ? globalThis.crypto.randomUUID().toUpperCase() : null;
+  const ref = trackingId
+    ? doc(db, 'Feedback', trackingId)
+    : doc(collection(db, 'Feedback'));
+  await setDoc(ref, {
+    type,
+    name: String(name).trim().slice(0, 80),
+    email: String(email).trim().toLowerCase().slice(0, 120),
+    message: cleanMessage,
+    status: type === 'problem' ? 'Pending' : 'Received',
+    trackingId,
+    createdAt: serverTimestamp(),
+    updatedAt: serverTimestamp(),
+  });
+  return { trackingId };
+}
+
+export async function lookupProblemReport(trackingId) {
+  const id = String(trackingId || '').trim().toUpperCase();
+  if (!id || id.length > 64) throw new Error('Enter a valid Tracking ID.');
+  const snap = await getDoc(doc(db, 'Feedback', id));
+  if (!snap.exists() || snap.data().type !== 'problem') {
+    throw new Error('No problem report found for this Tracking ID.');
+  }
+  const data = snap.data();
+  return {
+    trackingId: id,
+    status: data.status || 'Pending',
+    message: data.statusMessage || 'Your report has been received. Thank you for helping improve the website.',
+  };
+}
+
+export async function fetchFeedbackReports() {
+  const snapshot = await getDocs(collection(db, 'Feedback'));
+  return snapshot.docs.map((d) => ({ id: d.id, ...d.data() }))
+    .sort((a, b) => (b.createdAt?.seconds || 0) - (a.createdAt?.seconds || 0));
+}
+
+export async function updateProblemReportStatus(reportId, status, statusMessage = '') {
+  if (!['Pending', 'In Review', 'Resolved'].includes(status)) throw new Error('Invalid problem status.');
+  await updateDoc(doc(db, 'Feedback', reportId), {
+    status,
+    statusMessage: String(statusMessage).trim().slice(0, 500),
+    updatedAt: serverTimestamp(),
+  });
 }
 
 export async function signOutModerator() {

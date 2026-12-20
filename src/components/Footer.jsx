@@ -42,6 +42,13 @@ export default function Footer({ onJumpTo }) {
               </button>
               <button
                 type="button"
+                onClick={() => onJumpTo('feedback')}
+                className="w-fit text-left text-slate-300 hover:text-[#f0c040]"
+              >
+                Feedback &amp; Support
+              </button>
+              <button
+                type="button"
                 onClick={() => onJumpTo('contribute')}
                 className="w-fit text-left text-slate-300 hover:text-[#f0c040]"
               >

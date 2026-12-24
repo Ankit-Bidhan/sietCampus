@@ -112,8 +112,11 @@ export default function ContributeSection({
       setUploadError('Only PDF files (.pdf) are allowed.');
       return;
     }
-    if (candidate.size > 10 * 1024 * 1024) {
-      setUploadError('File size must be under 10 MB.');
+    const maxSizeBytes = isAdmin && resourceType === 'syllabus' ? 5 * 1024 * 1024 : 1 * 1024 * 1024;
+    const maxSizeLabel = isAdmin && resourceType === 'syllabus' ? '5 MB' : '1 MB';
+    if (candidate.size > maxSizeBytes) {
+      setUploadError(`File size must not exceed ${maxSizeLabel}.`);
+      setFile(null);
       return;
     }
     setFile(candidate);
@@ -148,7 +151,8 @@ export default function ContributeSection({
     setProgress(0);
 
     try {
-      const uploaded = await uploadPdfToCloudinary(file, setProgress);
+      const maxSizeBytes = effectiveResourceType === 'syllabus' ? 5 * 1024 * 1024 : 1 * 1024 * 1024;
+      const uploaded = await uploadPdfToCloudinary(file, setProgress, maxSizeBytes);
       const payload = {
         subject:
           effectiveResourceType === 'syllabus'
@@ -434,7 +438,7 @@ export default function ContributeSection({
 
               <div>
                 <label className="mb-1 block text-xs font-semibold text-slate-700">
-                  PDF File (max 10 MB) *
+                  PDF File (max {isAdmin && resourceType === 'syllabus' ? '5 MB' : '1 MB'}) *
                 </label>
                 <label
                   onDragOver={(e) => {
@@ -479,7 +483,7 @@ export default function ContributeSection({
                       <div className="mt-2 text-sm font-semibold text-slate-700">
                         Tap to choose PDF or drag &amp; drop
                       </div>
-                      <div className="mt-0.5 text-xs text-slate-400">PDF up to 10 MB</div>
+                      <div className="mt-0.5 text-xs text-slate-400">PDF up to {isAdmin && resourceType === 'syllabus' ? '5 MB' : '1 MB'}</div>
                     </>
                   )}
                 </label>

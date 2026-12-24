@@ -284,7 +284,12 @@ export async function fetchPendingSubmissions() {
 /**
  * Upload a PDF file directly to Cloudinary (`raw/upload`) with real XHR progress updates.
  */
-export function uploadPdfToCloudinary(file, onProgress) {
+export function uploadPdfToCloudinary(file, onProgress, maxSizeBytes = 1 * 1024 * 1024) {
+  if (!file) return Promise.reject(new Error('Please select a PDF file.'));
+  if (file.size > maxSizeBytes) {
+    const maxSizeLabel = maxSizeBytes <= 1 * 1024 * 1024 ? '1 MB' : '5 MB';
+    return Promise.reject(new Error(`File size must not exceed ${maxSizeLabel}.`));
+  }
   return new Promise((resolve, reject) => {
     const url = `https://api.cloudinary.com/v1_1/${CLOUDINARY_CLOUD_NAME}/raw/upload`;
     const formData = new FormData();

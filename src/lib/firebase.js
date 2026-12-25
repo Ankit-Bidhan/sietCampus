@@ -284,9 +284,10 @@ export async function fetchPendingSubmissions() {
  */
 export async function uploadPdfToCloudinary(file, onProgress, maxSizeBytes = 1 * 1024 * 1024, resourceType = 'pyq') {
   if (!file) throw new Error('Please select a PDF file.');
-  if (file.type !== 'application/pdf' && !file.name.toLowerCase().endsWith('.pdf')) {
-    throw new Error('Only PDF files are allowed.');
+  if (!file.name.toLowerCase().endsWith('.pdf') || (file.type && file.type !== 'application/pdf')) {
+    throw new Error('Please select a valid PDF file.');
   }
+  if (!['pyq', 'syllabus'].includes(resourceType)) throw new Error('Invalid upload type.');
   const expectedLimit = resourceType === 'syllabus' ? 5 * 1024 * 1024 : 1 * 1024 * 1024;
   if (file.size > Math.min(maxSizeBytes, expectedLimit)) {
     throw new Error(`File size must not exceed ${expectedLimit / (1024 * 1024)} MB.`);

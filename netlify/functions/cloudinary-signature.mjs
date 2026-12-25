@@ -34,8 +34,11 @@ async function verifyFirebaseToken(token) {
   const projectId = process.env.FIREBASE_PROJECT_ID;
   if (!projectId || claims.aud !== projectId ||
       claims.iss !== `https://securetoken.google.com/${projectId}` ||
-      !claims.sub || claims.sub.length > 128 || claims.exp <= now ||
-      claims.iat > now || claims.auth_time > now) {
+      !claims.sub || claims.sub.length > 128 ||
+      !Number.isInteger(claims.exp) || claims.exp <= now ||
+      !Number.isInteger(claims.iat) || claims.iat > now ||
+      (Number.isInteger(claims.nbf) && claims.nbf > now) ||
+      !Number.isInteger(claims.auth_time) || claims.auth_time > now) {
     throw new Error('Expired or invalid Firebase token.');
   }
   if (typeof claims.email !== 'string') throw new Error('Firebase account email is missing.');
@@ -75,6 +78,13 @@ export default async (req) => {
   }
   if (!allowed.includes(origin)) return new Response(JSON.stringify({ error: 'Origin not allowed.' }), { status: 403, headers });
   if (req.method !== 'POST') return new Response(JSON.stringify({ error: 'Method not allowed.' }), { status: 405, headers });
+  if (!(req.headers.get('content-type') || '').toLowerCase().includes('application/json')) {
+    return new Response(JSON.stringify({ error: 'Content-Type must be application/json.' }), { status: 415, headers });
+  }
+  const contentLength = Number(req.headers.get('content-length') || 0);
+  if (contentLength > 2048) {
+    return new Response(JSON.stringify({ error: 'Request is too large.' }), { status: 413, headers });
+  }
 
   try {
     if (!CLOUD_NAME || !API_KEY || !API_SECRET || !process.env.FIREBASE_PROJECT_ID) {
@@ -86,7 +96,12 @@ export default async (req) => {
 
     const claims = await verifyFirebaseToken(token);
     const email = claims.email.toLowerCase();
-    const body = await req.json();
+    let body;
+    try {
+      body = await req.json();
+    } catch {
+      return new Response(JSON.stringify({ error: 'Invalid JSON request.' }), { status: 400, headers });
+    }
     const resourceType = body?.resourceType;
     if (!['pyq', 'syllabus'].includes(resourceType)) {
       return new Response(JSON.stringify({ error: 'Invalid resource type.' }), { status: 400, headers });

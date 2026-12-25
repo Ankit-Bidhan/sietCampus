@@ -38,9 +38,7 @@ async function verifyFirebaseToken(token) {
       claims.iat > now || claims.auth_time > now) {
     throw new Error('Expired or invalid Firebase token.');
   }
-  if (claims.email_verified !== true || typeof claims.email !== 'string') {
-    throw new Error('A verified Firebase email account is required.');
-  }
+  if (typeof claims.email !== 'string') throw new Error('Firebase account email is missing.');
   return claims;
 }
 
@@ -116,10 +114,11 @@ export default async (req) => {
 
     const timestamp = Math.floor(Date.now() / 1000);
     const folder = resourceType === 'syllabus' ? 'siet-study-hub/syllabus' : 'siet-study-hub/pyq';
-    const params = { folder, timestamp, upload_preset: preset };
+    const allowed_formats = 'pdf';
+    const params = { allowed_formats, folder, timestamp, upload_preset: preset };
     return new Response(JSON.stringify({
       cloudName: CLOUD_NAME, apiKey: API_KEY, timestamp, folder,
-      uploadPreset: preset, signature: signatureFor(params), resourceType: 'raw',
+      uploadPreset: preset, allowedFormats: allowed_formats, signature: signatureFor(params), resourceType: 'raw',
     }), { status: 200, headers });
   } catch (error) {
     console.error('[cloudinary-signature]', error);

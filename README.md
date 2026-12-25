@@ -24,7 +24,7 @@ Uploads use a Netlify Function to verify the Firebase ID token and authorize the
 
 Configure these server-side variables in Netlify:
 
-- `FIREBASE_PROJECT_ID`: `smart-campus-connect`
+- `FIREBASE_PROJECT_ID`: `smart-campus-connect-siet`
 - `CLOUDINARY_CLOUD_NAME`
 - `CLOUDINARY_API_KEY`
 - `CLOUDINARY_API_SECRET`

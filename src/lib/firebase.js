@@ -34,9 +34,6 @@ const firebaseConfig = {
   appId: import.meta.env.VITE_FIREBASE_APP_ID || '1:654877774859:web:fef7926800f07400dbe30e',
 };
 
-export const CLOUDINARY_CLOUD_NAME = import.meta.env.VITE_CLOUDINARY_CLOUD_NAME || 'dhdxrb98h';
-export const CLOUDINARY_UPLOAD_PRESET = import.meta.env.VITE_CLOUDINARY_UPLOAD_PRESET || 'pyq_upload';
-
 const app = getApps().find((a) => a.name === '[DEFAULT]') || initializeApp(firebaseConfig);
 export const db = getFirestore(app);
 export const auth = getAuth(app);
@@ -313,7 +310,6 @@ export async function uploadPdfToCloudinary(file, onProgress, maxSizeBytes = 1 *
     formData.append('timestamp', String(signed.timestamp));
     formData.append('folder', signed.folder);
     formData.append('upload_preset', signed.uploadPreset);
-    formData.append('allowed_formats', signed.allowedFormats);
     formData.append('signature', signed.signature);
 
     const xhr = new XMLHttpRequest();

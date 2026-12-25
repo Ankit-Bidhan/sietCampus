@@ -93,17 +93,12 @@ export default async (req) => {
     }
 
     const isAdmin = email === ADMIN_EMAIL;
-    const [isContributor, isStaff] = isAdmin
-      ? [false, true]
-      : await Promise.all([
-          firestoreDocument('ApprovedContributors', email, token),
-          firestoreDocument('StaffEmails', email, token),
-        ]);
+    const isContributor = isAdmin ? false : await firestoreDocument('ApprovedContributors', email, token);
 
     if (resourceType === 'syllabus' && !isAdmin) {
       return new Response(JSON.stringify({ error: 'Only Admin can upload official syllabus PDFs.' }), { status: 403, headers });
     }
-    if (resourceType === 'pyq' && !isStaff && !isContributor) {
+    if (resourceType === 'pyq' && !isAdmin && !isContributor) {
       return new Response(JSON.stringify({ error: 'Your account is not approved to upload PYQs.' }), { status: 403, headers });
     }
 
@@ -114,11 +109,10 @@ export default async (req) => {
 
     const timestamp = Math.floor(Date.now() / 1000);
     const folder = resourceType === 'syllabus' ? 'siet-study-hub/syllabus' : 'siet-study-hub/pyq';
-    const allowed_formats = 'pdf';
-    const params = { allowed_formats, folder, timestamp, upload_preset: preset };
+    const params = { folder, timestamp, upload_preset: preset };
     return new Response(JSON.stringify({
       cloudName: CLOUD_NAME, apiKey: API_KEY, timestamp, folder,
-      uploadPreset: preset, allowedFormats: allowed_formats, signature: signatureFor(params), resourceType: 'raw',
+      uploadPreset: preset, signature: signatureFor(params), resourceType: 'raw',
     }), { status: 200, headers });
   } catch (error) {
     console.error('[cloudinary-signature]', error);

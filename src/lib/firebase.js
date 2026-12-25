@@ -313,6 +313,7 @@ export async function uploadPdfToCloudinary(file, onProgress, maxSizeBytes = 1 *
     formData.append('timestamp', String(signed.timestamp));
     formData.append('folder', signed.folder);
     formData.append('upload_preset', signed.uploadPreset);
+    formData.append('allowed_formats', signed.allowedFormats);
     formData.append('signature', signed.signature);
 
     const xhr = new XMLHttpRequest();

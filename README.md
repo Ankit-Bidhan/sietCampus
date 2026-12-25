@@ -18,6 +18,31 @@
 
 The platform is designed around a simple idea: useful academic resources should be easy to discover, preview, download, and share with the student community.
 
+## Secure Cloudinary Upload Setup
+
+Uploads use a Netlify Function to verify the Firebase ID token and authorize the account before returning a short-lived Cloudinary signature. The Cloudinary API secret is kept only in Netlify environment variables; it must never be placed in a `VITE_*` variable or committed to Git.
+
+Configure these server-side variables in Netlify:
+
+- `FIREBASE_PROJECT_ID`: `smart-campus-connect-siet`
+- `CLOUDINARY_CLOUD_NAME`
+- `CLOUDINARY_API_KEY`
+- `CLOUDINARY_API_SECRET`
+- `CLOUDINARY_PYQ_SIGNED_PRESET`
+- `CLOUDINARY_SYLLABUS_SIGNED_PRESET`
+- `ALLOWED_ORIGINS`: comma-separated exact origins for any additional custom domain or local Netlify development origin.
+
+Create two **signed** Cloudinary upload presets in the same product environment:
+
+1. PYQ preset: allowed format `pdf`, folder `siet-study-hub/pyq`.
+2. Syllabus preset: allowed format `pdf`, folder `siet-study-hub/syllabus`.
+
+Put each preset's exact name in its matching Netlify variable. The presets must be signed, not unsigned. The backend signs the preset name and fixed folder so the browser cannot request a different preset or upload destination.
+
+The app enforces the 1 MB PYQ and 5 MB syllabus limits in the browser. Cloudinary upload presets do **not** support per-preset file-size limits, so these client-side limits are not a server-enforced security boundary. Cloudinary account-level usage limits remain the server-side maximum. See the [Cloudinary upload preset documentation](https://cloudinary.com/documentation/upload_presets).
+
+The example variable names are listed in `.env.example`. Never commit real credentials. After setting Netlify variables, redeploy the site so the function receives them.
+
 ## Features
 
 ### For Students
@@ -33,7 +58,7 @@ The platform is designed around a simple idea: useful academic resources should 
 - **Contributor applications:** Students can apply to become approved contributors by submitting their details.
 - **Controlled uploads:** Only approved contributors and authorized staff can publish or submit PYQ resources.
 - **Contributor dashboard:** Contributors can review their upload history and submission status.
-- **Upload validation:** PDF-only uploads with a 10 MB file-size limit.
+- **Upload validation:** PDF-only uploads; PYQs are limited to 1 MB and official syllabus PDFs to 5 MB in the browser.
 - **Review workflow:** Contributor submissions can be reviewed by authorized staff before publication.
 
 ### Admin & Moderator Tools

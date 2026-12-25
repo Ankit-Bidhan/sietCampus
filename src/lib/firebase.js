@@ -34,9 +34,6 @@ const firebaseConfig = {
   appId: import.meta.env.VITE_FIREBASE_APP_ID || '1:654877774859:web:fef7926800f07400dbe30e',
 };
 
-export const CLOUDINARY_CLOUD_NAME = import.meta.env.VITE_CLOUDINARY_CLOUD_NAME || 'dhdxrb98h';
-export const CLOUDINARY_UPLOAD_PRESET = import.meta.env.VITE_CLOUDINARY_UPLOAD_PRESET || 'pyq_upload';
-
 const app = getApps().find((a) => a.name === '[DEFAULT]') || initializeApp(firebaseConfig);
 export const db = getFirestore(app);
 export const auth = getAuth(app);
@@ -282,49 +279,59 @@ export async function fetchPendingSubmissions() {
 }
 
 /**
- * Upload a PDF file directly to Cloudinary (`raw/upload`) with real XHR progress updates.
+ * Upload a PDF to Cloudinary using a short-lived server-generated signature.
+ * The server verifies the Firebase ID token and checks the uploader's role.
  */
-export function uploadPdfToCloudinary(file, onProgress, maxSizeBytes = 1 * 1024 * 1024) {
-  if (!file) return Promise.reject(new Error('Please select a PDF file.'));
-  if (file.size > maxSizeBytes) {
-    const maxSizeLabel = maxSizeBytes <= 1 * 1024 * 1024 ? '1 MB' : '5 MB';
-    return Promise.reject(new Error(`File size must not exceed ${maxSizeLabel}.`));
+export async function uploadPdfToCloudinary(file, onProgress, maxSizeBytes = 1 * 1024 * 1024, resourceType = 'pyq') {
+  if (!file) throw new Error('Please select a PDF file.');
+  if (file.type !== 'application/pdf' && !file.name.toLowerCase().endsWith('.pdf')) {
+    throw new Error('Only PDF files are allowed.');
   }
+  const expectedLimit = resourceType === 'syllabus' ? 5 * 1024 * 1024 : 1 * 1024 * 1024;
+  if (file.size > Math.min(maxSizeBytes, expectedLimit)) {
+    throw new Error(`File size must not exceed ${expectedLimit / (1024 * 1024)} MB.`);
+  }
+  const user = auth.currentUser;
+  if (!user) throw new Error('Please sign in before uploading.');
+  const idToken = await user.getIdToken();
+  const signResponse = await fetch('/.netlify/functions/cloudinary-signature', {
+    method: 'POST',
+    headers: { Authorization: `Bearer ${idToken}`, 'Content-Type': 'application/json' },
+    body: JSON.stringify({ resourceType }),
+  });
+  const signed = await signResponse.json().catch(() => ({}));
+  if (!signResponse.ok) throw new Error(signed.error || 'Upload authorization failed.');
+
   return new Promise((resolve, reject) => {
-    const url = `https://api.cloudinary.com/v1_1/${CLOUDINARY_CLOUD_NAME}/raw/upload`;
+    const url = `https://api.cloudinary.com/v1_1/${signed.cloudName}/raw/upload`;
     const formData = new FormData();
     formData.append('file', file);
-    formData.append('upload_preset', CLOUDINARY_UPLOAD_PRESET);
-    formData.append('resource_type', 'raw');
+    formData.append('api_key', signed.apiKey);
+    formData.append('timestamp', String(signed.timestamp));
+    formData.append('folder', signed.folder);
+    formData.append('upload_preset', signed.uploadPreset);
+    formData.append('signature', signed.signature);
 
     const xhr = new XMLHttpRequest();
     xhr.open('POST', url, true);
-
     xhr.upload.onprogress = (event) => {
       if (event.lengthComputable && typeof onProgress === 'function') {
-        const pct = Math.round((event.loaded / event.total) * 100);
-        onProgress(pct);
+        onProgress(Math.round((event.loaded / event.total) * 100));
       }
     };
-
     xhr.onload = () => {
       try {
         const data = JSON.parse(xhr.responseText);
         if (xhr.status >= 200 && xhr.status < 300 && data.secure_url) {
-          resolve({
-            url: data.secure_url,
-            publicId: data.public_id,
-            bytes: data.bytes,
-          });
+          resolve({ url: data.secure_url, publicId: data.public_id, bytes: data.bytes });
         } else {
-          reject(new Error(data?.error?.message || 'Cloudinary upload failed'));
+          reject(new Error(data?.error?.message || 'Cloudinary upload failed.'));
         }
       } catch {
-        reject(new Error('Invalid response from Cloudinary'));
+        reject(new Error('Invalid response from Cloudinary.'));
       }
     };
-
-    xhr.onerror = () => reject(new Error('Network error while uploading PDF to Cloudinary'));
+    xhr.onerror = () => reject(new Error('Network error while uploading PDF to Cloudinary.'));
     xhr.send(formData);
   });
 }

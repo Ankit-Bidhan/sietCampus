@@ -152,7 +152,7 @@ export default function ContributeSection({
 
     try {
       const maxSizeBytes = effectiveResourceType === 'syllabus' ? 5 * 1024 * 1024 : 1 * 1024 * 1024;
-      const uploaded = await uploadPdfToCloudinary(file, setProgress, maxSizeBytes);
+      const uploaded = await uploadPdfToCloudinary(file, setProgress, maxSizeBytes, effectiveResourceType);
       const payload = {
         subject:
           effectiveResourceType === 'syllabus'

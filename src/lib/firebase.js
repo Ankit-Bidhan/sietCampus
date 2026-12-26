@@ -38,10 +38,9 @@ const app = getApps().find((a) => a.name === '[DEFAULT]') || initializeApp(fireb
 export const db = getFirestore(app);
 export const auth = getAuth(app);
 
-// Static admin/teacher accounts preserved from the original app
+// Admin can sign in using the legacy admin roll number or email.
 const STATIC_EMAIL_MAP = {
   '13141516': { email: 'ankitbidhanjaat@gmail.com', role: 'admin', name: 'Admin' },
-  '123456789': { email: 'divya.teacher@campusconnect.local', role: 'teacher', name: 'Miss Divya' },
 };
 
 function mapAuthError(err) {
@@ -339,7 +338,7 @@ export async function uploadPdfToCloudinary(file, onProgress, maxSizeBytes = 1 *
 /**
  * Save a contributed resource (PYQ or Syllabus).
  * - Only `admin` can write to `Syllabus`.
- * - `admin`, `teacher`, and approved `contributor` can publish PYQs directly to `PYQs`.
+ * - `admin` and approved `contributor` can publish PYQs directly to `PYQs`.
  */
 export async function submitResourceToFirestore(payload, { userRole = 'student' } = {}) {
   const isSyllabus = payload.resourceType === 'syllabus';
@@ -561,8 +560,8 @@ async function resolveEmail(identifier) {
 }
 
 /**
- * Sign in using existing Firebase Auth accounts (Admin, Teacher, Approved Contributor, or Student).
- * Preserves 100% of original CampusConnect passwords & RollIndex mappings.
+ * Sign in using the Admin account or an approved contributor account.
+ * RollIndex continues to support contributor Roll No. login.
  */
 export async function signInUser(identifier, password) {
   try {
@@ -604,54 +603,8 @@ export async function signInUser(identifier, password) {
       // ignore if collection doesn't exist
     }
 
-    // 2. Check Teachers collection (matches original script.js)
-    try {
-      const tq = query(collection(db, 'Teachers'), where('email', '==', authedEmail));
-      const tSnap = await getDocs(tq);
-      if (!tSnap.empty) {
-        const t = tSnap.docs[0].data();
-        return {
-          uid: cred.user.uid,
-          email: authedEmail,
-          name: t.name || 'Teacher',
-          rollNo: String(t.roll || ''),
-          role: 'teacher',
-        };
-      }
-    } catch {
-      // ignore
-    }
-
-    // 3. Check StaffEmails collection
-    try {
-      const staffSnap = await getDoc(doc(db, 'StaffEmails', authedEmail));
-      if (staffSnap.exists()) {
-        return {
-          uid: cred.user.uid,
-          email: authedEmail,
-          name: staffSnap.data().name || authedEmail.split('@')[0],
-          role: staffSnap.data().role || 'teacher',
-        };
-      }
-    } catch {
-      // ignore
-    }
-
-    // 4. Check Students collection (matches original script.js)
-    try {
-      const sq = query(collection(db, 'Students'), where('email', '==', authedEmail));
-      const sSnap = await getDocs(sq);
-      if (!sSnap.empty) {
-        const s = sSnap.docs[0].data();
-        await signOut(auth);
-        throw new Error('Only Admin, Teachers, and approved contributors can sign in. Please request contributor access first.');
-      }
-    } catch {
-      // ignore
-    }
-
     await signOut(auth);
-    throw new Error('This account is not registered as Admin, Teacher, or an approved contributor.');
+    throw new Error('This account is not registered as Admin or an approved contributor.');
   } catch (err) {
     throw new Error(mapAuthError(err));
   }

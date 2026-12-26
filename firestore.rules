@@ -14,10 +14,9 @@ service cloud.firestore {
       return isLoggedIn() && emailLower() == 'ankitbidhanjaat@gmail.com';
     }
 
+    // Only the hardcoded Admin account has staff-level privileges.
     function isStaff() {
-      return isAdmin() ||
-        (isLoggedIn() &&
-         exists(/databases/$(database)/documents/StaffEmails/$(emailLower())));
+      return isAdmin();
     }
 
     function isApprovedContributor() {
@@ -27,12 +26,6 @@ service cloud.firestore {
 
     function canUploadPyq() {
       return isStaff() || isApprovedContributor();
-    }
-
-    function isOwnStudentRecord(studentData) {
-      return isLoggedIn() &&
-        studentData.email is string &&
-        emailLower() == studentData.email.lower();
     }
 
     function auditPath(auditId) {
@@ -49,11 +42,6 @@ service cloud.firestore {
       allow get: if true;
       allow list: if false;
       allow write: if isStaff();
-    }
-
-    match /StaffEmails/{email} {
-      allow read: if isLoggedIn();
-      allow write: if isAdmin();
     }
 
     match /ContributorRequests/{requestId} {
@@ -80,27 +68,6 @@ service cloud.firestore {
       allow get: if isStaff() || (isLoggedIn() && emailLower() == email.lower());
       allow list: if isStaff();
       allow create, update, delete: if isAdmin();
-    }
-
-    match /Students/{studentId} {
-      allow read: if isLoggedIn();
-      allow create, delete: if isStaff();
-      allow update: if isStaff() || isOwnStudentRecord(resource.data);
-    }
-
-    match /Teachers/{teacherId} {
-      allow read: if isLoggedIn();
-      allow write: if isAdmin();
-    }
-
-    match /Attendance/{recordId} {
-      allow read: if isLoggedIn();
-      allow write: if isStaff();
-    }
-
-    match /Complaints/{complaintId} {
-      allow read, create: if isLoggedIn();
-      allow update, delete: if isStaff();
     }
 
     match /Notifications/{notifId} {
